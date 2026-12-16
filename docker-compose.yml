@@ -1,0 +1,15 @@
+# Frontend only, pointing at a backend that is already running
+# (e.g. `mvn spring-boot:run` on the host). For the full stack, use the
+# docker-compose.yml in the inventory-backend repo instead.
+name: inventory-frontend
+
+services:
+  frontend:
+    build: .
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
