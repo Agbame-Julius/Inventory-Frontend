@@ -12,10 +12,10 @@ export function RouteErrorPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
-      <h1 className="text-lg font-semibold text-slate-900">
+      <h1 className="text-lg font-semibold text-foreground">
         {newVersion ? 'A new version of the app is available' : notFound ? 'Page not found' : 'Something went wrong'}
       </h1>
-      <p className="max-w-sm text-sm text-slate-600">
+      <p className="max-w-sm text-sm text-muted-foreground">
         {newVersion
           ? 'Reload the page to continue. Nothing you saved is lost.'
           : 'Reload the page to try again. If it keeps happening, sign out and back in.'}
@@ -24,11 +24,11 @@ export function RouteErrorPage() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="min-h-11 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
+          className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
         >
           Reload
         </button>
-        <Link to="/" reloadDocument className="flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-brand-700 hover:underline">
+        <Link to="/" reloadDocument className="flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-primary hover:underline">
           Go to the start page
         </Link>
       </div>

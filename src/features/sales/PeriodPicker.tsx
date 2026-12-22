@@ -20,8 +20,8 @@ export function PeriodPicker<P extends Period | 'all'>({
           onClick={() => onChange(option)}
           className={`min-h-9 rounded-full border px-3 text-sm font-medium ${
             value === option
-              ? 'border-brand-700 bg-brand-700 text-white'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-card text-foreground hover:bg-accent/60'
           }`}
         >
           {option === 'all' ? 'All time' : PERIOD_LABELS[option as Period]}

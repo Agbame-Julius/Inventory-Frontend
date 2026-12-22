@@ -1,15 +1,20 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { buttonClassName } from '../../components/ui/Button';
+import { Search, ShoppingCart } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { Pagination } from '../../components/ui/Pagination';
-import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/ui/States';
-import { TextField } from '../../components/ui/TextField';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { DateRangePicker, type RangeValue } from '../../components/ui/DateRangePicker';
+import { MoneyText } from '../../components/ui/MoneyText';
+import { StatCard } from '../../components/ui/StatCard';
+import { EmptyState, PageHeader } from '../../components/ui/States';
+import { SelectField, TextField } from '../../components/ui/TextField';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { PERIOD_LABELS, periodRange, todayIn, type Period } from '../../lib/dates';
-import { formatMoney, formatNumber } from '../../lib/format';
+import { periodRange, todayIn } from '../../lib/dates';
+import { formatDateTime, formatNumber } from '../../lib/format';
 import { useAuth } from '../auth/AuthContext';
+import { DEBT_FILTERS, type DebtFilter } from '../credit/api';
 import { fetchSalesPersons, staffKeys } from '../staff/api';
 import {
   fetchSales,
@@ -19,64 +24,68 @@ import {
   saleKeys,
   type PaymentMethod,
   type SaleFilters,
+  type SaleListItem,
   type SaleStatus,
 } from './api';
 import { ProductFilterField } from './ProductFilterField';
-import { SalesList } from './SalesList';
-
-type Choice = Period | 'all' | 'custom';
-const CHOICES: Choice[] = ['today', 'yesterday', 'week', 'month', 'last30', 'all', 'custom'];
-
-const selectClass = 'block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm';
+import { SaleRowBadge } from './SaleStatusBadge';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Tenant admin: every sale, with revenue, cost and profit for the chosen
- * filters. Links can preset filters: ?from=&to=&salesPersonId=&productId=&paymentMethod=
+ * filters. Links can preset filters: ?from=&to=&salesPersonId=&productId=&paymentMethod=&paymentStatus=
  * (the dashboard uses this).
  */
 export function SalesPage() {
   const { user } = useAuth();
   const zone = user?.tenantTimezone;
-  const currency = user?.currencyCode;
   const today = todayIn(zone);
   const [params] = useSearchParams();
   const linkedFrom = params.get('from') ?? '';
   const linkedTo = params.get('to') ?? '';
-  const linkedRange = DATE.test(linkedFrom) && DATE.test(linkedTo);
+  const linkedRange = DATE.test(linkedFrom) && DATE.test(linkedTo) && linkedFrom <= linkedTo;
   const linkedPayment = params.get('paymentMethod') ?? '';
+  const linkedStatus = params.get('paymentStatus') ?? '';
 
-  const [choice, setChoice] = useState<Choice>(linkedRange ? 'custom' : 'today');
-  const [customFrom, setCustomFrom] = useState(linkedRange ? linkedFrom : today);
-  const [customTo, setCustomTo] = useState(linkedRange ? linkedTo : today);
+  const [period, setPeriod] = useState<RangeValue>(
+    linkedRange
+      ? { choice: 'custom', range: { from: linkedFrom, to: linkedTo } }
+      : { choice: 'today', range: periodRange('today', zone) },
+  );
   const [salesPersonId, setSalesPersonId] = useState(params.get('salesPersonId') ?? '');
   const [productId, setProductId] = useState(params.get('productId') ?? '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>(
     (PAYMENT_METHODS as string[]).includes(linkedPayment) ? (linkedPayment as PaymentMethod) : '',
+  );
+  const [paymentStatus, setPaymentStatus] = useState<DebtFilter | ''>(
+    DEBT_FILTERS.some((f) => f.value === linkedStatus) ? (linkedStatus as DebtFilter) : '',
   );
   const [status, setStatus] = useState<SaleStatus | ''>('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(0);
 
-  const range =
-    choice === 'all' ? {} : choice === 'custom' ? { from: customFrom, to: customTo } : periodRange(choice, zone);
-  const rangeInvalid = choice === 'custom' && (!customFrom || !customTo || customTo < customFrom);
-  const filters: SaleFilters = { ...range, salesPersonId, productId, paymentMethod, status, search: debouncedSearch };
+  const filters: SaleFilters = {
+    ...(period.range ?? {}),
+    salesPersonId,
+    productId,
+    paymentMethod,
+    paymentStatus: paymentStatus === 'all' ? '' : paymentStatus,
+    status,
+    search: debouncedSearch,
+  };
 
   const staff = useQuery({ queryKey: staffKeys.list('', 'all'), queryFn: () => fetchSalesPersons('', 'all') });
   const totals = useQuery({
     queryKey: saleKeys.totals(filters),
     queryFn: () => fetchSalesTotals(filters),
     placeholderData: keepPreviousData,
-    enabled: !rangeInvalid,
   });
   const sales = useQuery({
     queryKey: saleKeys.list(filters, page),
     queryFn: () => fetchSales(filters, page),
     placeholderData: keepPreviousData,
-    enabled: !rangeInvalid,
   });
 
   const resetPage = <T,>(set: (value: T) => void) => (value: T) => {
@@ -84,28 +93,80 @@ export function SalesPage() {
     setPage(0);
   };
 
+  const columns: Column<SaleListItem>[] = [
+    {
+      key: 'sale',
+      header: 'Sale',
+      cell: (s) => (
+        <span>
+          <span className="block">#{s.saleNumber}</span>
+          <span className="block text-xs font-normal text-muted-foreground">{formatDateTime(s.soldAt, zone)}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'customer',
+      header: 'Customer',
+      cell: (s) => (s.customerName ? <span className="font-medium">{s.customerName}</span> : <span className="text-muted-foreground">—</span>),
+    },
+    { key: 'seller', header: 'Sold by', cell: (s) => s.salesPersonName },
+    {
+      key: 'payment',
+      header: 'Payment',
+      cell: (s) => (
+        <span>
+          {PAYMENT_LABELS[s.paymentMethod]}
+          <span className="block text-xs text-muted-foreground">
+            {s.lineCount} {s.lineCount === 1 ? 'item' : 'items'}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'right',
+      cell: (s) => <MoneyText value={s.totalAmount} strike={s.status === 'VOIDED'} className="font-medium" />,
+    },
+    {
+      key: 'profit',
+      header: 'Profit',
+      align: 'right',
+      cell: (s) => (s.status === 'VOIDED' ? <span className="text-muted-foreground">—</span> : <MoneyText value={s.totalProfit} tone="muted" />),
+    },
+    { key: 'status', header: 'Status', cell: (s) => <SaleRowBadge sale={s} /> },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Sales"
         description="Every sale in your business. Voided sales stay listed but are not counted."
         actions={
-          <Link to="/sell" className={buttonClassName()}>
-            New sale
-          </Link>
+          <Button asChild>
+            <Link to="/sell">
+              <ShoppingCart aria-hidden />
+              New sale
+            </Link>
+          </Button>
         }
       />
 
       <Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Select label="Period" value={choice} onChange={resetPage((v: string) => setChoice(v as Choice))}>
-            {CHOICES.map((c) => (
-              <option key={c} value={c}>
-                {c === 'all' ? 'All time' : c === 'custom' ? 'Choose dates…' : PERIOD_LABELS[c]}
-              </option>
-            ))}
-          </Select>
-          <Select label="Sold by" value={salesPersonId} onChange={resetPage(setSalesPersonId)}>
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Period</p>
+            <DateRangePicker
+              value={period}
+              onChange={resetPage(setPeriod)}
+              options={['today', 'yesterday', 'week', 'month', 'last30']}
+              allowAll
+              today={today}
+              timeZone={zone}
+              className="w-full"
+            />
+          </div>
+          <SelectField label="Sold by" value={salesPersonId} onChange={(e) => resetPage(setSalesPersonId)(e.target.value)}>
             <option value="">Everyone</option>
             {user && <option value={user.id}>{user.fullName} (you)</option>}
             {staff.data?.content.map((p) => (
@@ -114,101 +175,100 @@ export function SalesPage() {
                 {p.active ? '' : ' (inactive)'}
               </option>
             ))}
-          </Select>
-          <Select label="Payment" value={paymentMethod} onChange={resetPage((v: string) => setPaymentMethod(v as PaymentMethod | ''))}>
+          </SelectField>
+          <SelectField
+            label="Payment method"
+            value={paymentMethod}
+            onChange={(e) => resetPage(setPaymentMethod)(e.target.value as PaymentMethod | '')}
+          >
             <option value="">Any</option>
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {PAYMENT_LABELS[m]}
               </option>
             ))}
-          </Select>
-          <Select label="Status" value={status} onChange={resetPage((v: string) => setStatus(v as SaleStatus | ''))}>
+          </SelectField>
+          <SelectField
+            label="Payment status"
+            value={paymentStatus}
+            onChange={(e) => resetPage(setPaymentStatus)(e.target.value as DebtFilter | '')}
+          >
+            <option value="">Any</option>
+            {DEBT_FILTERS.filter((f) => f.value !== 'all').map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </SelectField>
+          <ProductFilterField value={productId} onChange={resetPage(setProductId)} />
+          <SelectField label="Status" value={status} onChange={(e) => resetPage(setStatus)(e.target.value as SaleStatus | '')}>
             <option value="">Any</option>
             <option value="COMPLETED">Completed</option>
             <option value="VOIDED">Voided</option>
-          </Select>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {choice === 'custom' && (
-            <>
-              <TextField label="From" type="date" value={customFrom} max={today} onChange={(e) => resetPage(setCustomFrom)(e.target.value)} />
-              <TextField
-                label="To"
-                type="date"
-                value={customTo}
-                max={today}
-                onChange={(e) => resetPage(setCustomTo)(e.target.value)}
-                error={rangeInvalid ? 'Choose an end date on or after the start date' : undefined}
-              />
-            </>
-          )}
-          <ProductFilterField value={productId} onChange={resetPage(setProductId)} />
+          </SelectField>
           <TextField
             label="Sale number"
             type="search"
             inputMode="numeric"
             placeholder="e.g. 245"
+            leading={<Search aria-hidden />}
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
           />
         </div>
       </Card>
 
-      {!rangeInvalid && (
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Revenue" value={totals.data ? formatMoney(totals.data.totalAmount, currency) : '—'} />
-          <Stat label="Cost" value={totals.data ? formatMoney(totals.data.totalCost, currency) : '—'} />
-          <Stat label="Profit" value={totals.data ? formatMoney(totals.data.totalProfit, currency) : '—'} />
-          <Stat
-            label="Sales"
-            value={totals.data ? formatNumber(totals.data.saleCount) : '—'}
-            note={totals.data && totals.data.voidedCount > 0 ? `${formatNumber(totals.data.voidedCount)} voided` : undefined}
-          />
-        </dl>
-      )}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Revenue" value={totals.data ? <MoneyText value={totals.data.totalAmount} /> : '—'} />
+        <StatCard label="Cost" value={totals.data ? <MoneyText value={totals.data.totalCost} /> : '—'} />
+        <StatCard label="Profit" value={totals.data ? <MoneyText value={totals.data.totalProfit} /> : '—'} />
+        <StatCard
+          label="Sales"
+          value={totals.data ? formatNumber(totals.data.saleCount) : '—'}
+          note={totals.data && totals.data.voidedCount > 0 ? `${formatNumber(totals.data.voidedCount)} voided` : undefined}
+        />
+      </dl>
 
-      <Card>
-        {rangeInvalid && <EmptyState title="Choose a valid date range" />}
-        {!rangeInvalid && sales.isPending && <LoadingState />}
-        {sales.isError && <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />}
-        {sales.isSuccess && !rangeInvalid && sales.data.content.length === 0 && <EmptyState title="No sales match these filters" />}
-        {sales.isSuccess && !rangeInvalid && sales.data.content.length > 0 && (
-          <>
-            <SalesList sales={sales.data.content} linkPrefix="/sales" showSeller />
-            <Pagination
-              page={sales.data.page}
-              totalPages={sales.data.totalPages}
-              totalElements={sales.data.totalElements}
-              onPageChange={setPage}
-            />
-          </>
+      <DataTable
+        label="Sales"
+        columns={columns}
+        rows={sales.data?.content}
+        rowKey={(s) => s.id}
+        rowHref={(s) => `/sales/${s.id}`}
+        loading={sales.isFetching}
+        error={sales.isError ? sales.error : undefined}
+        onRetry={() => void sales.refetch()}
+        empty={<EmptyState title="No sales match these filters" />}
+        page={
+          sales.data && {
+            number: sales.data.page,
+            totalPages: sales.data.totalPages,
+            totalElements: sales.data.totalElements,
+            onChange: setPage,
+          }
+        }
+        mobileCard={(s) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 font-medium">
+                Sale #{s.saleNumber} <SaleRowBadge sale={s} />
+              </p>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                {formatDateTime(s.soldAt, zone)} · {PAYMENT_LABELS[s.paymentMethod]} · {s.salesPersonName}
+              </p>
+              {s.customerName && <p className="truncate text-sm">{s.customerName}</p>}
+            </div>
+            <div className="shrink-0 text-right">
+              <MoneyText value={s.totalAmount} strike={s.status === 'VOIDED'} className="font-semibold" />
+              {s.totalProfit !== undefined && s.totalProfit !== null && s.status !== 'VOIDED' && (
+                <p className="text-xs text-muted-foreground">
+                  profit <MoneyText value={s.totalProfit} />
+                </p>
+              )}
+            </div>
+          </div>
         )}
-      </Card>
-    </div>
-  );
-}
-
-function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
-  const id = `filter-${label.toLowerCase().replace(/\W+/g, '-')}`;
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
-        {children}
-      </select>
-    </div>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{value}</dd>
-      {note && <dd className="text-xs text-slate-500">{note}</dd>}
+      />
     </div>
   );
 }

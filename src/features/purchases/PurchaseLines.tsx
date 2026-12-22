@@ -8,7 +8,7 @@ export function PurchaseLines({ items, currency }: { items: PurchaseItem[]; curr
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[40rem] text-sm">
-        <thead className="text-slate-500">
+        <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="py-2 pr-3 text-left font-medium">
               Product
@@ -30,14 +30,14 @@ export function PurchaseLines({ items, currency }: { items: PurchaseItem[]; curr
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-border">
           {items.map((item) => (
             <tr key={item.id}>
               <td className="py-2.5 pr-3">
-                <Link to={`/products/${item.productId}`} className="font-medium text-slate-900 hover:underline">
+                <Link to={`/products/${item.productId}`} className="font-medium text-foreground hover:underline">
                   {item.productName}
                 </Link>
-                <div className="mt-0.5 text-xs text-slate-500">
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   {item.createdProduct ? (
                     <Badge tone="blue">New product</Badge>
                   ) : (

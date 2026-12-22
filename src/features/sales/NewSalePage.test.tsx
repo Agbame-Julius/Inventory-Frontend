@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteObject } from 'react-router-dom';
 import { ApiError } from '../../lib/api/http';
-import { page } from '../../test/fixtures';
+import { page, sale } from '../../test/fixtures';
 import { makeAuth, makeUser, renderWithAuth } from '../../test/renderWithAuth';
+import { lookupCustomer } from '../credit/api';
 import { createSale, fetchSellableProducts, type Sale, type SellableProduct } from './api';
 import { NewSalePage } from './NewSalePage';
 
@@ -12,6 +13,10 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
   fetchSellableProducts: vi.fn(),
   createSale: vi.fn(),
+}));
+vi.mock('../credit/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../credit/api')>()),
+  lookupCustomer: vi.fn(),
 }));
 
 const routes: RouteObject[] = [{ path: '/sell', element: <NewSalePage /> }];
@@ -24,7 +29,7 @@ const cola: SellableProduct = { id: 'p-1', name: 'Cola 500ml', sku: 'BEV-00001',
 const sugar: SellableProduct = { id: 'p-2', name: 'Sugar (loose)', sku: 'GRC-00002', unit: 'kg', sellingPrice: 15, stockQuantity: 20, stockStatus: 'IN_STOCK' };
 const salt: SellableProduct = { id: 'p-3', name: 'Salt 500g', sku: 'GRC-00003', unit: 'pcs', sellingPrice: 3, stockQuantity: 0, stockStatus: 'OUT' };
 
-const recorded: Sale = {
+const recorded: Sale = sale({
   id: 's-1',
   saleNumber: 246,
   salesPersonId: 'u-1',
@@ -38,7 +43,7 @@ const recorded: Sale = {
     { productId: 'p-1', productName: 'Cola 500ml', sku: 'BEV-00001', unit: 'pcs', quantity: 2, unitPrice: 8, lineTotal: 16 },
     { productId: 'p-2', productName: 'Sugar (loose)', sku: 'GRC-00002', unit: 'kg', quantity: 1.25, unitPrice: 15, lineTotal: 18.75 },
   ],
-};
+});
 
 function cart() {
   return within(screen.getByRole('list', { name: 'Items in this sale' }));
@@ -160,5 +165,58 @@ describe('NewSalePage', () => {
     expect(screen.getByLabelText('Find a product')).toHaveValue('');
     await user.type(screen.getByLabelText('Find a product'), 'BEV-00001{Enter}');
     expect(await screen.findByLabelText('Quantity of Cola 500ml')).toHaveValue('2');
+  });
+
+  it('steps quantities with the − and + buttons', async () => {
+    renderWithAuth(routes, '/sell', auth);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add Cola 500ml' }));
+    await user.click(screen.getByRole('button', { name: 'One more Cola 500ml' }));
+    await user.click(screen.getByRole('button', { name: 'One more Cola 500ml' }));
+    expect(screen.getByLabelText('Quantity of Cola 500ml')).toHaveValue('3');
+    await user.click(screen.getByRole('button', { name: 'One less Cola 500ml' }));
+    expect(screen.getByLabelText('Quantity of Cola 500ml')).toHaveValue('2');
+    expect(screen.getByLabelText('Sale total')).toHaveTextContent('16.00');
+  });
+
+  it('a credit sale needs the customer, warns about what they already owe, and sends the terms', async () => {
+    vi.mocked(lookupCustomer).mockResolvedValue({
+      phone: '+233244000101',
+      valid: true,
+      customer: { id: 'cu-1', name: 'Abena Kyei', phone: '+233244000101', outstandingBalance: 282.8, openSaleCount: 5 },
+    });
+    vi.mocked(createSale).mockResolvedValue({
+      sale: sale({
+        ...recorded,
+        paymentMethod: 'CREDIT',
+        amountPaid: 0,
+        balance: 34.75,
+        paymentStatus: 'OUTSTANDING',
+        customer: { id: 'cu-1', name: 'Abena Kyei', phone: '+233244000101' },
+      }),
+      alreadyRecorded: false,
+    });
+    renderWithAuth(routes, '/sell', auth);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add Cola 500ml' }));
+    await user.click(screen.getByLabelText('Credit'));
+
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText("Enter the customer's name")).toBeInTheDocument();
+    expect(screen.getByText("Enter the customer's phone number")).toBeInTheDocument();
+    expect(createSale).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Phone number'), '0244000101');
+    expect(await screen.findByText('Abena Kyei already owes')).toBeInTheDocument();
+    expect(screen.getByLabelText('Customer name')).toHaveValue('Abena Kyei');
+    expect(screen.getByText(/on 5 unpaid sales/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Sale total').closest('div')!.parentElement).toHaveTextContent('Total on credit');
+
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(await screen.findByText('Credit sale recorded')).toBeInTheDocument();
+    const input = vi.mocked(createSale).mock.calls[0]![0];
+    expect(input).toMatchObject({ paymentMethod: 'CREDIT', customer: { name: 'Abena Kyei', phone: '0244000101' } });
+    expect(input.dueDate).toBeUndefined();
+    expect(screen.getByText('Balance due')).toBeInTheDocument();
   });
 });

@@ -2,8 +2,18 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const numberFormat = new Intl.NumberFormat();
 
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+
+/**
+ * A date. A calendar day ("2026-12-21", e.g. a due date) is shown as that
+ * day whatever the device's time zone; an instant in the device's zone.
+ */
 export function formatDate(value?: string | null): string {
-  return value ? dateFormat.format(new Date(value)) : '—';
+  if (!value) {
+    return '—';
+  }
+  return DAY_ONLY.test(value) ? dayFormat.format(new Date(`${value}T00:00:00Z`)) : dateFormat.format(new Date(value));
 }
 
 /** Date and time; pass the business's time zone to show the shop's local time. */

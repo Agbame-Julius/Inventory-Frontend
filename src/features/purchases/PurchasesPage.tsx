@@ -1,15 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { buttonClassName } from '../../components/ui/Button';
-import { PlusIcon } from '../../components/ui/Icons';
+import { FileSpreadsheet, History, Package, Plus } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/States';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs';
 import { AllProductsTab } from './AllProductsTab';
 import { PurchaseHistoryTab } from './PurchaseHistoryTab';
 
-const TABS = [
-  { id: 'products', label: 'All Products' },
-  { id: 'history', label: 'Purchase History' },
-] as const;
-type Tab = (typeof TABS)[number]['id'];
+type Tab = 'products' | 'history';
 
 /**
  * Products come in through purchases: the products you have and what that
@@ -24,43 +21,43 @@ export function PurchasesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Purchases"
-        description="Products are added and restocked by recording the supplier's invoice."
+        description="Products are added and restocked by recording the supplier's invoice, paid now or on credit."
         actions={
           <>
-            <Link to="/purchases/import" className={buttonClassName('secondary')}>
-              Import from Excel
-            </Link>
-            <Link to="/purchases/new" className={buttonClassName()}>
-              <PlusIcon /> New Purchase
-            </Link>
+            <Button variant="secondary" asChild>
+              <Link to="/purchases/import">
+                <FileSpreadsheet aria-hidden />
+                Import from Excel
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to="/purchases/new">
+                <Plus aria-hidden />
+                New purchase
+              </Link>
+            </Button>
           </>
         }
       />
 
-      <div role="tablist" aria-label="Purchases" className="flex gap-1 border-b border-slate-200">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            id={`tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => setParams(t.id === 'products' ? {} : { tab: t.id }, { replace: true })}
-            className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-medium ${
-              tab === t.id
-                ? 'border-brand-700 text-brand-800'
-                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'products' ? <AllProductsTab /> : <PurchaseHistoryTab />}
-      </div>
+      <Tabs value={tab} onValueChange={(value) => setParams(value === 'products' ? {} : { tab: value }, { replace: true })}>
+        <TabsList label="Purchases">
+          <TabsTrigger value="products">
+            <Package aria-hidden />
+            All products
+          </TabsTrigger>
+          <TabsTrigger value="history">
+            <History aria-hidden />
+            Purchase history
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="products" className="mt-6">
+          <AllProductsTab />
+        </TabsContent>
+        <TabsContent value="history" className="mt-6">
+          <PurchaseHistoryTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

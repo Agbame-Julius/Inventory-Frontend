@@ -92,7 +92,7 @@ export function ChangePasswordForm({
             {PASSWORD_RULES.map((rule) => {
               const met = rule.test(newPassword ?? '');
               return (
-                <li key={rule.id} className={met ? 'text-brand-700' : 'text-slate-500'}>
+                <li key={rule.id} className={met ? 'text-primary' : 'text-muted-foreground'}>
                   <span aria-hidden>{met ? '✓' : '•'}</span> {rule.label}
                 </li>
               );
