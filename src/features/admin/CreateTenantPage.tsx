@@ -128,12 +128,12 @@ export function CreateTenantPage() {
             <TextField className="sm:col-span-2" label="Business name" error={errors.businessName?.message} {...register('businessName')} />
             <TextField className="sm:col-span-2" label="Business address" error={errors.businessAddress?.message} {...register('businessAddress')} />
             <div className="sm:col-span-1">
-              <label htmlFor="timezone" className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label htmlFor="timezone" className="mb-1.5 block text-sm font-medium text-foreground">
                 Time zone
               </label>
               <select
                 id="timezone"
-                className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+                className="block min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base sm:text-sm"
                 {...register('timezone')}
               >
                 {timeZones.map((zone) => (
@@ -142,7 +142,7 @@ export function CreateTenantPage() {
                   </option>
                 ))}
               </select>
-              {errors.timezone?.message && <p className="mt-1.5 text-sm text-red-600">{errors.timezone.message}</p>}
+              {errors.timezone?.message && <p className="mt-1.5 text-sm text-danger">{errors.timezone.message}</p>}
             </div>
             <TextField
               label="Currency (optional)"

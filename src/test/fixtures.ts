@@ -102,6 +102,12 @@ export function purchase(overrides: Partial<Purchase> = {}): Purchase {
     status: 'RECORDED',
     createdByName: 'Ama Mensah',
     createdAt: '2026-12-16T10:00:00Z',
+    paymentType: 'PAID',
+    paymentStatus: 'PAID',
+    amountPaid: 198,
+    balance: 0,
+    overdue: false,
+    payments: [],
     items: [
       {
         id: 'pi-1',
@@ -134,6 +140,137 @@ export function purchase(overrides: Partial<Purchase> = {}): Purchase {
         previousSellingPrice: 7,
       },
     ],
+    ...overrides,
+  };
+}
+
+import type { Sale, SaleListItem } from '../features/sales/api';
+import type { DebtRow, DebtorRow, DebtorSummary } from '../features/debtors/api';
+
+export function sale(overrides: Partial<Sale> = {}): Sale {
+  return {
+    id: 'sale-1',
+    saleNumber: 42,
+    salesPersonId: 's-1',
+    salesPersonName: 'Kofi Boateng',
+    paymentMethod: 'CASH',
+    totalAmount: 14,
+    lineCount: 1,
+    soldAt: '2026-12-15T10:30:00Z',
+    status: 'COMPLETED',
+    amountPaid: 14,
+    balance: 0,
+    paymentStatus: 'PAID',
+    overdue: false,
+    payments: [],
+    items: [
+      {
+        productId: 'p-1',
+        productName: 'Cola Soda 500ml',
+        sku: 'BEV-001',
+        unit: 'pcs',
+        quantity: 2,
+        unitPrice: 7,
+        lineTotal: 14,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** A credit sale of 100.00 with 40.00 paid. */
+export function creditSale(overrides: Partial<Sale> = {}): Sale {
+  return sale({
+    paymentMethod: 'CREDIT',
+    totalAmount: 100,
+    amountPaid: 40,
+    balance: 60,
+    paymentStatus: 'PARTIALLY_PAID',
+    customer: { id: 'cu-1', name: 'Abena Kyei', phone: '+233244000101' },
+    dueDate: '2026-12-29',
+    payments: [
+      {
+        id: 'pay-1',
+        kind: 'PAYMENT',
+        amount: 40,
+        paidOn: '2026-12-16',
+        method: 'CASH',
+        reversed: false,
+        recordedByName: 'Kofi Boateng',
+        createdAt: '2026-12-16T12:00:00Z',
+      },
+    ],
+    ...overrides,
+  });
+}
+
+export function saleListItem(overrides: Partial<SaleListItem> = {}): SaleListItem {
+  return {
+    id: 'sale-1',
+    saleNumber: 42,
+    salesPersonId: 's-1',
+    salesPersonName: 'Kofi Boateng',
+    paymentMethod: 'CASH',
+    totalAmount: 14,
+    lineCount: 1,
+    soldAt: '2026-12-15T10:30:00Z',
+    status: 'COMPLETED',
+    amountPaid: 14,
+    balance: 0,
+    paymentStatus: 'PAID',
+    overdue: false,
+    ...overrides,
+  };
+}
+
+export function debtRow(overrides: Partial<DebtRow> = {}): DebtRow {
+  return {
+    saleId: 'sale-7',
+    saleNumber: 7,
+    soldAt: '2026-12-10T09:00:00Z',
+    customerId: 'cu-1',
+    customerName: 'Abena Kyei',
+    customerPhone: '+233244000101',
+    items: 'Jasmine Rice 5kg Bag × 1',
+    lineCount: 1,
+    totalAmount: 125,
+    amountPaid: 25,
+    balance: 100,
+    dueDate: '2026-12-20',
+    paymentStatus: 'PARTIALLY_PAID',
+    overdue: true,
+    salesPersonId: 's-1',
+    salesPersonName: 'Kofi Boateng',
+    ...overrides,
+  };
+}
+
+export function debtorRow(overrides: Partial<DebtorRow> = {}): DebtorRow {
+  return {
+    customerId: 'cu-1',
+    name: 'Abena Kyei',
+    phone: '+233244000101',
+    saleCount: 3,
+    openSaleCount: 2,
+    totalAmount: 300,
+    amountPaid: 120,
+    balance: 180,
+    overdueAmount: 100,
+    nextDueDate: '2026-12-20',
+    lastSaleAt: '2026-12-15T10:00:00Z',
+    ...overrides,
+  };
+}
+
+export function debtorSummary(overrides: Partial<DebtorSummary> = {}): DebtorSummary {
+  return {
+    from: '2026-12-01',
+    to: '2026-12-21',
+    totalOutstanding: 830.7,
+    overdueAmount: 558.8,
+    debtorCount: 3,
+    openSaleCount: 16,
+    collected: 147.6,
     ...overrides,
   };
 }

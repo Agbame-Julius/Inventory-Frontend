@@ -1,8 +1,11 @@
 import { http } from '../../lib/api/http';
 import type { PageResponse } from '../admin/api';
 import { saveBlob } from '../products/api';
+import type { DebtFilter, DebtPaymentMethod, Payment, PaymentStatus } from '../credit/api';
 
 export type PurchaseStatus = 'RECORDED' | 'VOIDED';
+/** PAID: paid in full with the invoice. CREDIT: the supplier is paid later. */
+export type PurchasePaymentType = 'PAID' | 'CREDIT';
 export type PurchaseStatusFilter = 'all' | 'recorded' | 'voided';
 
 /** One invoice line. For a new product: unit, category and SKU (optional, generated when empty). */
@@ -22,7 +25,13 @@ export interface PurchaseInput {
   /** The invoice date, YYYY-MM-DD; defaults to today. */
   purchaseDate?: string;
   supplierName?: string;
+  supplierPhone?: string;
   notes?: string;
+  paymentType?: PurchasePaymentType;
+  /** CREDIT only: paid with the invoice. */
+  amountPaidNow?: string;
+  paidNowMethod?: DebtPaymentMethod;
+  dueDate?: string;
   lines: PurchaseLineInput[];
 }
 
@@ -61,6 +70,15 @@ export interface Purchase {
   voidedAt?: string;
   voidedByName?: string;
   voidReason?: string;
+  supplierId?: string;
+  supplierPhone?: string;
+  paymentType: PurchasePaymentType;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  balance: number;
+  dueDate?: string;
+  overdue: boolean;
+  payments: Payment[];
   items: PurchaseItem[];
 }
 
@@ -76,6 +94,12 @@ export interface PurchaseListItem {
   status: PurchaseStatus;
   createdByName?: string;
   createdAt: string;
+  paymentType: PurchasePaymentType;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  balance: number;
+  dueDate?: string;
+  overdue: boolean;
 }
 
 /** Totals for a period, voided purchases excluded. */
@@ -88,6 +112,9 @@ export interface PurchaseSummary {
   totalCost: number;
   totalSelling: number;
   expectedProfit: number;
+  /** Still owed to suppliers on these purchases, and the part past its due date. */
+  unpaidAmount: number;
+  overdueAmount: number;
 }
 
 export interface PurchaseFilters {
@@ -95,6 +122,7 @@ export interface PurchaseFilters {
   to?: string;
   search: string;
   status: PurchaseStatusFilter;
+  paymentStatus?: DebtFilter;
 }
 
 export const purchaseKeys = {
@@ -116,6 +144,7 @@ export async function fetchPurchases(filters: PurchaseFilters, page: number): Pr
       to: filters.to,
       search: filters.search || undefined,
       status: filters.status === 'all' ? undefined : filters.status,
+      paymentStatus: !filters.paymentStatus || filters.paymentStatus === 'all' ? undefined : filters.paymentStatus,
       page,
       size: 20,
     },

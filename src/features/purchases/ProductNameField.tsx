@@ -62,7 +62,7 @@ export function ProductNameField({
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">
         {label}
       </label>
       <input
@@ -88,15 +88,15 @@ export function ProductNameField({
             setOpen(false);
           }
         }}
-        className={`block min-h-11 w-full rounded-lg border bg-white px-3 text-base sm:text-sm ${
-          error ? 'border-red-400' : 'border-slate-300'
+        className={`block min-h-11 w-full rounded-lg border bg-card px-3 text-base sm:text-sm ${
+          error ? 'border-danger-border' : 'border-input'
         }`}
       />
       {showList && (
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-card py-1 shadow-lg"
         >
           {suggestions.map((p) => (
             <li key={p.id} role="option" aria-selected={exact?.id === p.id}>
@@ -108,10 +108,10 @@ export function ProductNameField({
                   onPick(p);
                   setOpen(false);
                 }}
-                className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
+                className="block w-full px-3 py-2 text-left text-sm hover:bg-accent/60"
               >
-                <span className="block text-slate-900">{p.name}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-foreground">{p.name}</span>
+                <span className="block text-xs text-muted-foreground">
                   {p.sku} · {p.archived ? 'archived' : `${Number(p.stockQuantity)} ${p.unit} in stock`}
                 </span>
               </button>
@@ -120,7 +120,7 @@ export function ProductNameField({
         </ul>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-sm text-red-600">
+        <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">
           {error}
         </p>
       )}

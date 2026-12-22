@@ -49,7 +49,7 @@ export function TenantsPage() {
           }}
           placeholder="Search business, contact or admin"
           aria-label="Search tenants"
-          className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base focus:outline-2 focus:outline-brand-600 sm:text-sm"
+          className="min-h-11 flex-1 rounded-lg border border-input bg-card px-3 text-base focus:outline-2 focus:outline-ring sm:text-sm"
         />
         <select
           value={status}
@@ -58,7 +58,7 @@ export function TenantsPage() {
             setPage(0);
           }}
           aria-label="Filter by status"
-          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base sm:w-44 sm:text-sm"
+          className="min-h-11 rounded-lg border border-input bg-card px-3 text-base sm:w-44 sm:text-sm"
         >
           <option value="all">All statuses</option>
           <option value="active">Active</option>
@@ -75,20 +75,20 @@ export function TenantsPage() {
       )}
       {tenants.isSuccess && tenants.data.content.length > 0 && (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             {tenants.data.content.map((tenant) => (
               <li key={tenant.id}>
                 <Link
                   to={`/admin/tenants/${tenant.id}`}
-                  className="flex flex-col gap-2 px-4 py-4 hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+                  className="flex flex-col gap-2 px-4 py-4 hover:bg-accent/60 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">{tenant.name}</p>
-                    <p className="truncate text-sm text-slate-500">
+                    <p className="truncate font-medium text-foreground">{tenant.name}</p>
+                    <p className="truncate text-sm text-muted-foreground">
                       {tenant.adminName ? `${tenant.adminName} · ${tenant.adminPhone}` : tenant.contactPersonName}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <ActiveBadge active={tenant.active} />
                     {tenant.credentialsSmsStatus === 'FAILED' && <SmsStatusBadge status="FAILED" />}
                     <span className="tabular-nums">

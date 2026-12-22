@@ -17,18 +17,18 @@ import {
   fetchProductMovements,
   productKeys,
   restoreProduct,
-  stockKeys,
+  inventoryKeys,
   type Product,
 } from './api';
 import { MovementList } from './MovementList';
-import { StockAdjustDialog } from './StockAdjustDialog';
+import { InventoryAdjustDialog } from '../inventory/InventoryAdjustDialog';
 import { StockStatusBadge } from './StockStatusBadge';
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{value}</dd>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium text-foreground">{value}</dd>
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function ProductDetailPage() {
     void queryClient.invalidateQueries({ queryKey: productKeys.lists });
     void queryClient.invalidateQueries({ queryKey: ['products', 'movements', productId] });
     void queryClient.invalidateQueries({ queryKey: ['products', 'ledger'] });
-    void queryClient.invalidateQueries({ queryKey: stockKeys.all });
+    void queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
   };
 
   const archive = useMutation({
@@ -80,7 +80,7 @@ export function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/purchases" className="text-sm font-medium text-brand-700 hover:underline">
+      <Link to="/purchases" className="text-sm font-medium text-primary hover:underline">
         ← All products
       </Link>
       <div className="mt-2">
@@ -107,8 +107,8 @@ export function ProductDetailPage() {
         <Card title="Stock">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-3xl font-semibold tabular-nums text-slate-900">{formatQuantity(p.stockQuantity, p.unit)}</p>
-              <div className="mt-1 flex items-center gap-2 text-sm text-slate-500">
+              <p className="text-3xl font-semibold tabular-nums text-foreground">{formatQuantity(p.stockQuantity, p.unit)}</p>
+              <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                 <span>Low-stock level: {formatQuantity(p.lowStockThreshold, p.unit)}</span>
                 <StockStatusBadge product={p} />
               </div>
@@ -127,7 +127,7 @@ export function ProductDetailPage() {
         </Card>
 
         <Card title="Prices" description="Set by the latest purchase of this product.">
-          <dl className="divide-y divide-slate-100 text-sm">
+          <dl className="divide-y divide-border text-sm">
             <Row label="Selling price" value={formatMoney(p.sellingPrice, currency)} />
             <Row label="Cost price" value={formatMoney(p.costPrice, currency)} />
             <Row label="Margin" value={margin === null ? '—' : `${margin.toFixed(1)}%`} />
@@ -142,7 +142,7 @@ export function ProductDetailPage() {
           {movements.isError && <ErrorState error={movements.error} onRetry={() => void movements.refetch()} />}
           {movements.isSuccess &&
             (movements.data.content.length === 0 ? (
-              <p className="text-sm text-slate-500">No stock changes yet.</p>
+              <p className="text-sm text-muted-foreground">No stock changes yet.</p>
             ) : (
               <>
                 <MovementList movements={movements.data.content} />
@@ -169,14 +169,14 @@ export function ProductDetailPage() {
         </div>
       </div>
 
-      <StockAdjustDialog
+      <InventoryAdjustDialog
         product={adjusting ? p : null}
         onClose={() => setAdjusting(false)}
         onSaved={(result) => {
           void queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
           void queryClient.invalidateQueries({ queryKey: productKeys.lists });
           void queryClient.invalidateQueries({ queryKey: ['products', 'movements', productId] });
-          void queryClient.invalidateQueries({ queryKey: stockKeys.all });
+          void queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
           setAdjusting(false);
           toast.success(`Stock is now ${formatQuantity(result.stockQuantity, result.unit)}`);
         }}

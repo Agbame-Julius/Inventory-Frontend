@@ -29,7 +29,7 @@ const FIELDS = ['name', 'categoryId', 'unit'];
 /**
  * Small edits to a product (/products/:productId/edit): name, category, unit
  * and whether it is on sale. Quantity, prices and the low-stock level come
- * from purchases; stock is corrected with an adjustment on the Stock page.
+ * from purchases; stock is corrected with an adjustment on the Inventory page.
  */
 export function ProductFormPage() {
   const { productId = '' } = useParams();
@@ -122,13 +122,13 @@ function ProductForm({ product }: { product: Product }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField className="sm:col-span-2" label="Name" error={errors.name?.message} {...register('name')} />
             <div className="sm:col-span-2">
-              <label htmlFor="categoryId" className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label htmlFor="categoryId" className="mb-1.5 block text-sm font-medium text-foreground">
                 Category
               </label>
               <div className="flex gap-2">
                 <select
                   id="categoryId"
-                  className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+                  className="block min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base sm:text-sm"
                   {...register('categoryId')}
                 >
                   <option value="">No category</option>
@@ -142,7 +142,7 @@ function ProductForm({ product }: { product: Product }) {
                   +
                 </Button>
               </div>
-              {errors.categoryId?.message && <p className="mt-1.5 text-sm text-red-600">{errors.categoryId.message}</p>}
+              {errors.categoryId?.message && <p className="mt-1.5 text-sm text-danger">{errors.categoryId.message}</p>}
               {newCategory !== null && (
                 <div className="mt-2 flex gap-2">
                   <input
@@ -150,7 +150,7 @@ function ProductForm({ product }: { product: Product }) {
                     aria-label="New category name"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3 text-base sm:text-sm"
+                    className="min-h-11 flex-1 rounded-lg border border-input px-3 text-base sm:text-sm"
                   />
                   <Button
                     variant="secondary"
@@ -163,17 +163,17 @@ function ProductForm({ product }: { product: Product }) {
                 </div>
               )}
               {addCategory.error instanceof ApiError && (
-                <p className="mt-1.5 text-sm text-red-600">{addCategory.error.message}</p>
+                <p className="mt-1.5 text-sm text-danger">{addCategory.error.message}</p>
               )}
             </div>
             <div>
-              <label htmlFor="unit" className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label htmlFor="unit" className="mb-1.5 block text-sm font-medium text-foreground">
                 Unit
               </label>
               <select
                 id="unit"
                 aria-invalid={errors.unit ? true : undefined}
-                className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+                className="block min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base sm:text-sm"
                 {...register('unit')}
               >
                 {UNITS.map((u) => (
@@ -182,9 +182,9 @@ function ProductForm({ product }: { product: Product }) {
                   </option>
                 ))}
               </select>
-              {errors.unit?.message && <p className="mt-1.5 text-sm text-red-600">{errors.unit.message}</p>}
+              {errors.unit?.message && <p className="mt-1.5 text-sm text-danger">{errors.unit.message}</p>}
             </div>
-            <label className="flex min-h-11 items-center gap-2 self-end text-sm text-slate-700">
+            <label className="flex min-h-11 items-center gap-2 self-end text-sm text-foreground">
               <input type="checkbox" className="h-4 w-4" {...register('active')} />
               Available for sale
             </label>
@@ -194,25 +194,25 @@ function ProductForm({ product }: { product: Product }) {
         <Card title="Stock and prices">
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-slate-500">In stock</dt>
-              <dd className="font-medium text-slate-900">{formatQuantity(product.stockQuantity, product.unit)}</dd>
+              <dt className="text-muted-foreground">In stock</dt>
+              <dd className="font-medium text-foreground">{formatQuantity(product.stockQuantity, product.unit)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Low-stock level</dt>
-              <dd className="font-medium text-slate-900">{formatQuantity(product.lowStockThreshold, product.unit)}</dd>
+              <dt className="text-muted-foreground">Low-stock level</dt>
+              <dd className="font-medium text-foreground">{formatQuantity(product.lowStockThreshold, product.unit)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Cost price</dt>
-              <dd className="font-medium text-slate-900">{formatMoney(product.costPrice, user?.currencyCode)}</dd>
+              <dt className="text-muted-foreground">Cost price</dt>
+              <dd className="font-medium text-foreground">{formatMoney(product.costPrice, user?.currencyCode)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Selling price</dt>
-              <dd className="font-medium text-slate-900">{formatMoney(product.sellingPrice, user?.currencyCode)}</dd>
+              <dt className="text-muted-foreground">Selling price</dt>
+              <dd className="font-medium text-foreground">{formatMoney(product.sellingPrice, user?.currencyCode)}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-4 text-sm text-muted-foreground">
             These change with each purchase of this product. To correct the quantity without a purchase, use an
-            adjustment on the Stock page.
+            adjustment on the Inventory page.
           </p>
         </Card>
 

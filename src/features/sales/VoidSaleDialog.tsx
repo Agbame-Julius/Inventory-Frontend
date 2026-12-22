@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
+import { TextAreaField } from '../../components/ui/TextField';
 import { ApiError } from '../../lib/api/http';
 import { productKeys } from '../products/api';
 import { saleKeys, voidSale, type Sale } from './api';
@@ -46,24 +47,18 @@ export function VoidSaleDialog({ sale, open, onClose }: { sale: Sale; open: bool
         }}
         className="space-y-4"
       >
-        <div>
-          <label htmlFor="void-reason" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Reason
-          </label>
-          <textarea
-            id="void-reason"
-            rows={3}
-            maxLength={500}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            aria-invalid={touched && missing ? true : undefined}
-            className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
-            placeholder="e.g. Customer returned the items"
-          />
-          {touched && missing && <p className="mt-1.5 text-sm text-red-600">Give a reason for voiding this sale</p>}
-        </div>
+        <TextAreaField
+          id="void-reason"
+          label="Reason"
+          rows={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Customer returned the items"
+          error={touched && missing ? 'Give a reason for voiding this sale' : undefined}
+        />
         {error && <Alert>{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
             Keep sale
           </Button>
