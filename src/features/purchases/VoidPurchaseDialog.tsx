@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
+import { TextAreaField } from '../../components/ui/TextField';
 import { ApiError } from '../../lib/api/http';
-import { productKeys, stockKeys } from '../products/api';
+import { productKeys, inventoryKeys } from '../products/api';
 import { purchaseKeys, voidPurchase, type Purchase } from './api';
 
 /**
@@ -23,7 +24,7 @@ export function VoidPurchaseDialog({ purchase, open, onClose }: { purchase: Purc
       queryClient.setQueryData(purchaseKeys.detail(purchase.id), updated);
       void queryClient.invalidateQueries({ queryKey: purchaseKeys.all });
       void queryClient.invalidateQueries({ queryKey: productKeys.all });
-      void queryClient.invalidateQueries({ queryKey: stockKeys.all });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
       toast.success(`Invoice ${updated.invoiceNumber} voided. Its stock was taken back out.`);
       onClose();
     },
@@ -55,24 +56,18 @@ export function VoidPurchaseDialog({ purchase, open, onClose }: { purchase: Purc
           The cost prices, selling prices and low-stock levels this purchase set stay as they are. Check them on the
           products afterwards if they were wrong.
         </Alert>
-        <div>
-          <label htmlFor="void-purchase-reason" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Reason
-          </label>
-          <textarea
-            id="void-purchase-reason"
-            rows={3}
-            maxLength={500}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            aria-invalid={touched && missing ? true : undefined}
-            className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
-            placeholder="e.g. Entered twice by mistake"
-          />
-          {touched && missing && <p className="mt-1.5 text-sm text-red-600">Give a reason for voiding this purchase</p>}
-        </div>
+        <TextAreaField
+          id="void-purchase-reason"
+          label="Reason"
+          rows={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Entered twice by mistake"
+          error={touched && missing ? 'Give a reason for voiding this purchase' : undefined}
+        />
         {error && <Alert>{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
             Keep purchase
           </Button>

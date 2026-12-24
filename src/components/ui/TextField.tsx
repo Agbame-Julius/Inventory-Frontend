@@ -1,90 +1,175 @@
-import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { cn } from '../../lib/cn';
 
-interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
+/** Shared look of text inputs, selects and text areas. */
+export function inputClassName(hasError = false, className?: string): string {
+  return cn(
+    'block min-h-11 w-full rounded-lg border bg-card px-3 text-base text-foreground shadow-sm transition-colors',
+    'placeholder:text-muted-foreground/80 focus:outline-2 focus:outline-offset-0 sm:text-sm',
+    'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
+    hasError ? 'border-danger focus:outline-danger' : 'border-input focus:outline-ring',
+    className,
+  );
+}
+
+interface FieldChrome {
   label: string;
   error?: string;
   hint?: ReactNode;
+  /** Shown after the label in muted text, e.g. "optional". */
+  labelNote?: string;
 }
 
-const inputClass = (hasError: boolean) =>
-  `block min-h-11 w-full rounded-lg border bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-offset-0 sm:text-sm ${
-    hasError ? 'border-red-400 focus:outline-red-500' : 'border-slate-300 focus:outline-brand-600'
-  }`;
-
-export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, error, hint, id, className = '', ...rest },
-  ref,
-) {
-  const generatedId = useId();
-  const inputId = id ?? generatedId;
-  const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
+/** Label, control, then the error (or hint) linked by aria-describedby. */
+function Field({
+  id,
+  label,
+  labelNote,
+  error,
+  hint,
+  className,
+  children,
+}: FieldChrome & { id: string; className?: string; children: ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">
         {label}
+        {labelNote && <span className="font-normal text-muted-foreground"> ({labelNote})</span>}
       </label>
-      <input
-        ref={ref}
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={inputClass(Boolean(error))}
-        {...rest}
-      />
+      {children}
       {error ? (
-        <p id={`${inputId}-error`} className="mt-1.5 text-sm text-red-600">
+        <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">
           {error}
         </p>
       ) : hint ? (
-        <div id={`${inputId}-hint`} className="mt-1.5 text-sm text-slate-500">
+        <div id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
           {hint}
         </div>
       ) : null}
     </div>
   );
+}
+
+function describedBy(id: string, error?: string, hint?: ReactNode): string | undefined {
+  return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+}
+
+interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement>, FieldChrome {
+  /** Text or an icon shown inside the field on the left (e.g. a currency or search icon). */
+  leading?: ReactNode;
+}
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
+  { label, labelNote, error, hint, id, className, leading, ...rest },
+  ref,
+) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  return (
+    <Field id={inputId} label={label} labelNote={labelNote} error={error} hint={hint} className={className}>
+      <div className="relative">
+        {leading && (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground [&_svg]:size-4">
+            {leading}
+          </span>
+        )}
+        <input
+          ref={ref}
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, error, hint)}
+          className={inputClassName(Boolean(error), leading ? 'pl-9' : undefined)}
+          {...rest}
+        />
+      </div>
+    </Field>
+  );
 });
 
-export const PasswordField = forwardRef<HTMLInputElement, Omit<TextFieldProps, 'type'>>(function PasswordField(
-  { label, error, hint, id, className = '', ...rest },
+export const PasswordField = forwardRef<HTMLInputElement, Omit<TextFieldProps, 'type' | 'leading'>>(function PasswordField(
+  { label, labelNote, error, hint, id, className, ...rest },
   ref,
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [visible, setVisible] = useState(false);
-  const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   return (
-    <div className={className}>
-      <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label}
-      </label>
+    <Field id={inputId} label={label} labelNote={labelNote} error={error} hint={hint} className={className}>
       <div className="relative">
         <input
           ref={ref}
           id={inputId}
           type={visible ? 'text' : 'password'}
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          className={`${inputClass(Boolean(error))} pr-16`}
+          aria-describedby={describedBy(inputId, error, hint)}
+          className={inputClassName(Boolean(error), 'pr-12')}
           {...rest}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 px-3 text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground"
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
         >
-          {visible ? 'Hide' : 'Show'}
+          {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
         </button>
       </div>
-      {error ? (
-        <p id={`${inputId}-error`} className="mt-1.5 text-sm text-red-600">
-          {error}
-        </p>
-      ) : hint ? (
-        <div id={`${inputId}-hint`} className="mt-1.5 text-sm text-slate-500">
-          {hint}
-        </div>
-      ) : null}
-    </div>
+    </Field>
+  );
+});
+
+interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement>, FieldChrome {}
+
+export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(function SelectField(
+  { label, labelNote, error, hint, id, className, children, ...rest },
+  ref,
+) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+  return (
+    <Field id={selectId} label={label} labelNote={labelNote} error={error} hint={hint} className={className}>
+      <select
+        ref={ref}
+        id={selectId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(selectId, error, hint)}
+        className={inputClassName(Boolean(error), 'pr-8')}
+        {...rest}
+      >
+        {children}
+      </select>
+    </Field>
+  );
+});
+
+interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement>, FieldChrome {}
+
+export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>(function TextAreaField(
+  { label, labelNote, error, hint, id, className, rows = 3, ...rest },
+  ref,
+) {
+  const generatedId = useId();
+  const areaId = id ?? generatedId;
+  return (
+    <Field id={areaId} label={label} labelNote={labelNote} error={error} hint={hint} className={className}>
+      <textarea
+        ref={ref}
+        id={areaId}
+        rows={rows}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(areaId, error, hint)}
+        className={inputClassName(Boolean(error), 'py-2.5')}
+        {...rest}
+      />
+    </Field>
   );
 });

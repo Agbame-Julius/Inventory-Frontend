@@ -1,3 +1,6 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { cn } from '../../lib/cn';
+
 export type SortDirection = 'asc' | 'desc';
 
 /**
@@ -21,21 +24,20 @@ export function SortHeader<K extends string>({
 }) {
   const active = sort.column === column;
   const next: SortDirection = active ? (sort.direction === 'asc' ? 'desc' : 'asc') : firstDirection;
+  const Icon = !active ? ArrowUpDown : sort.direction === 'desc' ? ArrowDown : ArrowUp;
   return (
     <th
       scope="col"
       aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={`whitespace-nowrap px-3 py-2.5 font-medium ${align === 'right' ? 'text-right' : 'text-left'}`}
+      className={cn('whitespace-nowrap px-3 py-2.5 font-medium', align === 'right' ? 'text-right' : 'text-left')}
     >
       <button
         type="button"
         onClick={() => onSort({ column, direction: next })}
-        className={`inline-flex items-center gap-1 rounded hover:text-slate-900 ${active ? 'text-slate-900' : ''}`}
+        className={cn('inline-flex items-center gap-1 rounded hover:text-foreground', active && 'text-foreground')}
       >
         {label}
-        <span aria-hidden className={active ? '' : 'text-slate-300'}>
-          {active && sort.direction === 'desc' ? '↓' : '↑'}
-        </span>
+        <Icon className={cn('size-3.5', !active && 'opacity-40')} aria-hidden />
       </button>
     </th>
   );

@@ -8,8 +8,8 @@ import { Modal } from '../../components/ui/Modal';
 import { TextField } from '../../components/ui/TextField';
 import { ApiError } from '../../lib/api/http';
 import { formatQuantity } from '../../lib/format';
-import { adjustStock, type StockAdjustmentResult } from './api';
-import { allowsFractions, isValidQuantity } from './units';
+import { adjustInventory, type InventoryAdjustmentResult } from '../products/api';
+import { allowsFractions, isValidQuantity } from '../products/units';
 
 /** What the dialog needs to know about the product. */
 export interface AdjustableProduct {
@@ -43,7 +43,7 @@ function buildSchema(unit: string, stock: number) {
 interface Props {
   product: AdjustableProduct | null;
   onClose: () => void;
-  onSaved: (result: StockAdjustmentResult) => void;
+  onSaved: (result: InventoryAdjustmentResult) => void;
 }
 
 /**
@@ -51,7 +51,7 @@ interface Props {
  * signed quantity and a reason, recorded as an adjustment in the ledger.
  * Goods from a supplier are recorded as a purchase instead.
  */
-export function StockAdjustDialog({ product, onClose, onSaved }: Props) {
+export function InventoryAdjustDialog({ product, onClose, onSaved }: Props) {
   return (
     <Modal
       open={product !== null}
@@ -79,7 +79,7 @@ function AdjustForm({ product, onClose, onSaved }: { product: AdjustableProduct 
 
   const mutation = useMutation({
     mutationFn: (values: { quantity: string; reason: string }) =>
-      adjustStock(product.id, values.quantity.trim(), values.reason.trim()),
+      adjustInventory(product.id, values.quantity.trim(), values.reason.trim()),
     onSuccess: (result) => onSaved(result),
     onError: (error) => {
       if (error instanceof ApiError && error.fieldErrors.quantity) {
@@ -94,8 +94,8 @@ function AdjustForm({ product, onClose, onSaved }: { product: AdjustableProduct 
 
   return (
     <form noValidate onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
-      <p className="text-sm text-slate-600">
-        In stock now: <span className="font-medium text-slate-900">{formatQuantity(stock, product.unit)}</span>
+      <p className="text-sm text-muted-foreground">
+        In stock now: <span className="font-medium text-foreground">{formatQuantity(stock, product.unit)}</span>
       </p>
       <TextField
         label={`Change (${product.unit})`}
@@ -107,7 +107,7 @@ function AdjustForm({ product, onClose, onSaved }: { product: AdjustableProduct 
         {...register('quantity')}
       />
       <div>
-        <label htmlFor="adjust-reason" className="mb-1.5 block text-sm font-medium text-slate-700">
+        <label htmlFor="adjust-reason" className="mb-1.5 block text-sm font-medium text-foreground">
           Reason
         </label>
         <textarea
@@ -116,10 +116,10 @@ function AdjustForm({ product, onClose, onSaved }: { product: AdjustableProduct 
           maxLength={500}
           placeholder="e.g. Two bottles broken in storage"
           aria-invalid={errors.reason ? true : undefined}
-          className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
+          className="block w-full rounded-lg border border-input px-3 py-2 text-base sm:text-sm"
           {...register('reason')}
         />
-        {errors.reason?.message && <p className="mt-1.5 text-sm text-red-600">{errors.reason.message}</p>}
+        {errors.reason?.message && <p className="mt-1.5 text-sm text-danger">{errors.reason.message}</p>}
       </div>
       {apiError && <Alert>{apiError}</Alert>}
       <div className="flex justify-end gap-2">

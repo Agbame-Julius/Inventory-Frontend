@@ -29,7 +29,16 @@ const ImportPurchasePage = lazyPage(() => import('../features/purchases/ImportPu
 const PurchaseDetailPage = lazyPage(() => import('../features/purchases/PurchaseDetailPage'), 'PurchaseDetailPage');
 const ProductFormPage = lazyPage(() => import('../features/products/ProductFormPage'), 'ProductFormPage');
 const ProductDetailPage = lazyPage(() => import('../features/products/ProductDetailPage'), 'ProductDetailPage');
-const StockPage = lazyPage(() => import('../features/products/StockPage'), 'StockPage');
+const InventoryPage = lazyPage(() => import('../features/inventory/InventoryPage'), 'InventoryPage');
+const DebtorsPage = lazyPage(() => import('../features/debtors/DebtorsPage'), 'DebtorsPage');
+const PayablesPage = lazyPage(() => import('../features/payables/PayablesPage'), 'PayablesPage');
+const ExpensesPage = lazyPage(() => import('../features/accounting/ExpensesPage'), 'ExpensesPage');
+const CapitalLoansPage = lazyPage(() => import('../features/accounting/CapitalLoansPage'), 'CapitalLoansPage');
+const OpeningBalancesPage = lazyPage(() => import('../features/accounting/OpeningBalancesPage'), 'OpeningBalancesPage');
+const ProfitLossPage = lazyPage(() => import('../features/accounting/ProfitLossPage'), 'ProfitLossPage');
+const BalanceSheetPage = lazyPage(() => import('../features/accounting/BalanceSheetPage'), 'BalanceSheetPage');
+const RatiosPage = lazyPage(() => import('../features/accounting/RatiosPage'), 'RatiosPage');
+const StyleGuidePage = lazyPage(() => import('../features/design/StyleGuidePage'), 'StyleGuidePage');
 const SalesPage = lazyPage(() => import('../features/sales/SalesPage'), 'SalesPage');
 const SaleDetailPage = lazyPage(() => import('../features/sales/SaleDetailPage'), 'SaleDetailPage');
 const NewSalePage = lazyPage(() => import('../features/sales/NewSalePage'), 'NewSalePage');
@@ -76,10 +85,19 @@ export const routes: RouteObject[] = [
                   { path: '/products', element: <Navigate to="/purchases" replace /> },
                   { path: '/products/:productId', element: <ProductDetailPage /> },
                   { path: '/products/:productId/edit', element: <ProductFormPage /> },
-                  { path: '/stock', element: <StockPage /> },
+                  { path: '/inventory', element: <InventoryPage /> },
+                  // The Stock page is now Inventory (old bookmarks still work)
+                  { path: '/stock', element: <Navigate to="/inventory" replace /> },
+                  { path: '/payables', element: <PayablesPage /> },
                   { path: '/sales', element: <SalesPage /> },
                   { path: '/sales/:saleId', element: <SaleDetailPage /> },
                   { path: '/sales-persons', element: <SalesPersonsPage /> },
+                  { path: '/expenses', element: <ExpensesPage /> },
+                  { path: '/capital-loans', element: <CapitalLoansPage /> },
+                  { path: '/accounting/opening-balances', element: <OpeningBalancesPage /> },
+                  { path: '/reports/profit-loss', element: <ProfitLossPage /> },
+                  { path: '/reports/balance-sheet', element: <BalanceSheetPage /> },
+                  { path: '/reports/ratios', element: <RatiosPage /> },
                 ],
               },
               {
@@ -93,8 +111,15 @@ export const routes: RouteObject[] = [
               {
                 // Both can ring up a sale; the admin often serves at the counter too.
                 element: <RequireRole roles={['SALES_PERSON', 'TENANT_ADMIN']} />,
-                children: [{ path: '/sell', element: <NewSalePage /> }],
+                children: [
+                  { path: '/sell', element: <NewSalePage /> },
+                  // Admin: every credit sale; sales person: only their own (the API enforces it)
+                  { path: '/debtors', element: <DebtorsPage /> },
+                  { path: '/debtors/sales/:saleId', element: <SaleDetailPage /> },
+                ],
               },
+              // Development only: the component library and design tokens.
+              ...(import.meta.env.DEV ? [{ path: '/design', element: <StyleGuidePage /> }] : []),
             ],
           },
         ],

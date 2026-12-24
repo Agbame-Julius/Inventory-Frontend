@@ -17,8 +17,8 @@ type PendingAction = 'deactivate' | 'activate' | 'resend' | null;
 function Row({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-medium text-slate-900 break-all">{value ?? '—'}</dd>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium text-foreground break-all">{value ?? '—'}</dd>
     </div>
   );
 }
@@ -76,7 +76,7 @@ export function TenantDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/admin/tenants" className="text-sm font-medium text-brand-700 hover:underline">
+      <Link to="/admin/tenants" className="text-sm font-medium text-primary hover:underline">
         ← All tenants
       </Link>
       <div className="mt-2">
@@ -111,7 +111,7 @@ export function TenantDetailPage() {
         )}
 
         <Card title="Business">
-          <dl className="divide-y divide-slate-100 text-sm">
+          <dl className="divide-y divide-border text-sm">
             <Row label="Status" value={<ActiveBadge active={t.active} />} />
             <Row label="Address" value={t.address} />
             <Row label="Time zone" value={t.timezone} />
@@ -121,7 +121,7 @@ export function TenantDetailPage() {
         </Card>
 
         <Card title="Contact person">
-          <dl className="divide-y divide-slate-100 text-sm">
+          <dl className="divide-y divide-border text-sm">
             <Row label="Name" value={t.contactPersonName} />
             <Row label="Phone" value={t.contactPhone} />
             <Row label="Email" value={t.contactEmail} />
@@ -131,7 +131,7 @@ export function TenantDetailPage() {
         <Card title="Tenant admin">
           {admin ? (
             <>
-              <dl className="divide-y divide-slate-100 text-sm">
+              <dl className="divide-y divide-border text-sm">
                 <Row label="Name" value={admin.fullName} />
                 <Row label="Phone (login)" value={admin.phone} />
                 <Row label="Email" value={admin.email} />
@@ -141,8 +141,8 @@ export function TenantDetailPage() {
                 />
                 <Row label="Last sign-in" value={admin.lastLoginAt ? formatDateTime(admin.lastLoginAt) : 'Never'} />
               </dl>
-              <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 text-sm text-slate-500">
+              <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <SmsStatusBadge status={admin.lastSms?.status} />
                   {admin.lastSms && <span>{formatDateTime(admin.lastSms.sentAt ?? admin.lastSms.createdAt)}</span>}
                 </div>
@@ -152,7 +152,7 @@ export function TenantDetailPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-slate-500">No tenant admin found.</p>
+            <p className="text-sm text-muted-foreground">No tenant admin found.</p>
           )}
         </Card>
       </div>

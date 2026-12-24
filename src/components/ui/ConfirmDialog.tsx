@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { Button } from './Button';
 
 interface ConfirmDialogProps {
@@ -8,14 +9,15 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   tone?: 'primary' | 'danger';
   loading?: boolean;
+  /** Disables the confirm button (e.g. until a reason is entered). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * Modal confirmation for actions that are destructive or hard to undo.
- * Escape and the backdrop cancel; focus starts on Cancel so Enter never
- * confirms by accident.
+ * Confirmation for actions that are destructive or hard to undo. Escape
+ * cancels; focus starts on Cancel so Enter never confirms by accident.
  */
 export function ConfirmDialog({
   open,
@@ -24,52 +26,41 @@ export function ConfirmDialog({
   confirmLabel,
   tone = 'primary',
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const titleId = useId();
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    cancelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) {
-        onCancel();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, loading, onCancel]);
-
-  if (!open) {
-    return null;
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
-      <div className="absolute inset-0 bg-slate-900/40" aria-hidden onClick={loading ? undefined : onCancel} />
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-      >
-        <h2 id={titleId} className="text-lg font-semibold text-slate-900">
-          {title}
-        </h2>
-        <div className="mt-2 text-sm text-slate-600">{children}</div>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={loading}>
-            Cancel
-          </Button>
-          <Button variant={tone} onClick={onConfirm} loading={loading}>
-            {confirmLabel}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !loading) {
+          onCancel();
+        }
+      }}
+    >
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 animate-in" />
+        <AlertDialog.Content
+          onEscapeKeyDown={(event) => loading && event.preventDefault()}
+          className="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl animate-pop sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2"
+        >
+          <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
+          <AlertDialog.Description asChild>
+            <div className="mt-2 text-sm text-muted-foreground">{children}</div>
+          </AlertDialog.Description>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <AlertDialog.Cancel asChild>
+              <Button variant="secondary" disabled={loading}>
+                Cancel
+              </Button>
+            </AlertDialog.Cancel>
+            <Button variant={tone} onClick={onConfirm} loading={loading} disabled={confirmDisabled}>
+              {confirmLabel}
+            </Button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   );
 }

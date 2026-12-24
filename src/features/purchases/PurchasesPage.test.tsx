@@ -44,11 +44,25 @@ describe('PurchasesPage', () => {
       totalCost: 198,
       totalSelling: 318,
       expectedProfit: 120,
+      unpaidAmount: 80,
+      overdueAmount: 0,
     });
     vi.mocked(fetchPurchases).mockResolvedValue(
       page([
         { ...purchase(), items: undefined } as never,
         { ...purchase({ id: 'pu-2', invoiceNumber: 'INV-78', status: 'VOIDED' }), items: undefined } as never,
+        {
+          ...purchase({
+            id: 'pu-3',
+            invoiceNumber: 'INV-79',
+            paymentType: 'CREDIT',
+            paymentStatus: 'PARTIALLY_PAID',
+            amountPaid: 118,
+            balance: 80,
+            dueDate: '2027-01-15',
+          }),
+          items: undefined,
+        } as never,
       ]),
     );
     vi.mocked(fetchPurchase).mockResolvedValue(purchase());
@@ -58,14 +72,14 @@ describe('PurchasesPage', () => {
     renderWithAuth(routes, '/purchases', auth);
     const user = userEvent.setup();
 
-    expect(await screen.findByRole('tab', { name: 'All Products', selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'All products', selected: true })).toBeInTheDocument();
     expect(await screen.findByText(/14,263\.80/)).toBeInTheDocument();
     expect(screen.getByText(/5,677\.70/)).toBeInTheDocument();
     expect(screen.getByText('3 low or out of stock')).toBeInTheDocument();
     const row = (await screen.findByRole('link', { name: 'Cola Soda 500ml' })).closest('tr')!;
     expect(within(row).getByText(/54\.00/)).toBeInTheDocument(); // value at cost
     expect(within(row).getByText(/84\.00/)).toBeInTheDocument(); // value at selling price
-    expect(screen.getByRole('link', { name: /New Purchase/ })).toHaveAttribute('href', '/purchases/new');
+    expect(screen.getByRole('link', { name: /New purchase/ })).toHaveAttribute('href', '/purchases/new');
 
     await user.click(screen.getByRole('button', { name: /Value at cost/ }));
     expect(vi.mocked(fetchProducts).mock.calls.at(-1)![0]).toMatchObject({ sort: 'stockValueCost,desc' });
@@ -73,27 +87,30 @@ describe('PurchasesPage', () => {
     expect(vi.mocked(fetchProducts).mock.calls.at(-1)![0]).toMatchObject({ sort: 'stockValueCost,asc' });
   });
 
-  it("shows today's purchases by default, totals without voided ones, and expands a row", async () => {
+  it("shows this month's purchases with what is unpaid, and filters by payment status", async () => {
     const { router } = renderWithAuth(routes, '/purchases', auth);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('tab', { name: 'Purchase History' }));
+    await user.click(await screen.findByRole('tab', { name: 'Purchase history' }));
     expect(router.state.location.search).toBe('?tab=history');
-    expect(screen.getByRole('button', { name: 'Today', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Invoice date: This month' })).toBeInTheDocument();
     const filters = vi.mocked(fetchPurchases).mock.calls[0]![0];
-    expect(filters.from).toBe(filters.to);
+    expect(filters.from).toMatch(/-01$/);
     expect(await screen.findByText('1 voided, not counted')).toBeInTheDocument();
-    expect(screen.getByText('Voided')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Unpaid on these purchases/ })).toHaveTextContent('80.00');
 
-    const row = screen.getByRole('link', { name: 'INV-77' }).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'Show items' }));
-    expect(await screen.findByRole('link', { name: 'Pineapple Juice' })).toBeInTheDocument();
-    expect(screen.getByText('New product')).toBeInTheDocument();
-    expect(fetchPurchase).toHaveBeenCalledWith('pu-1');
+    const table = within(screen.getByRole('table', { name: 'Purchases' }));
+    expect(table.getByText('Voided')).toBeInTheDocument();
+    expect(table.getByText('Part paid')).toBeInTheDocument();
+    expect(table.getByRole('link', { name: /INV-77/ })).toHaveAttribute('href', '/purchases/pu-1');
 
-    await user.click(screen.getByRole('button', { name: 'This month' }));
-    const month = vi.mocked(fetchPurchases).mock.calls.at(-1)![0];
-    expect(month.from).toMatch(/-01$/);
-    expect(vi.mocked(fetchPurchaseSummary).mock.calls.at(-1)).toEqual([month.from, month.to]);
+    await user.selectOptions(screen.getByLabelText('Payment status'), 'outstanding');
+    expect(vi.mocked(fetchPurchases).mock.calls.at(-1)![0]).toMatchObject({ paymentStatus: 'outstanding' });
+
+    await user.click(screen.getByRole('button', { name: 'Invoice date: This month' }));
+    await user.click(await screen.findByRole('button', { name: 'Today' }));
+    const today = vi.mocked(fetchPurchases).mock.calls.at(-1)![0];
+    expect(today.from).toBe(today.to);
+    expect(vi.mocked(fetchPurchaseSummary).mock.calls.at(-1)).toEqual([today.from, today.to]);
   });
 });

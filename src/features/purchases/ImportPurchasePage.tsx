@@ -12,7 +12,7 @@ import { ApiError } from '../../lib/api/http';
 import { todayIn } from '../../lib/dates';
 import { formatMoney, formatQuantity } from '../../lib/format';
 import { useAuth } from '../auth/AuthContext';
-import { productKeys, stockKeys } from '../products/api';
+import { productKeys, inventoryKeys } from '../products/api';
 import { downloadImportTemplate, importPurchase, purchaseKeys, type ImportHeader, type ImportReport } from './api';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -53,7 +53,7 @@ export function ImportPurchasePage() {
       void queryClient.invalidateQueries({ queryKey: purchaseKeys.all });
       void queryClient.invalidateQueries({ queryKey: productKeys.all });
       void queryClient.invalidateQueries({ queryKey: productKeys.categories });
-      void queryClient.invalidateQueries({ queryKey: stockKeys.all });
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
       queryClient.setQueryData(purchaseKeys.detail(result.purchase.id), result.purchase);
       toast.success(`Invoice ${result.purchase.invoiceNumber} recorded from Excel`);
       navigate(`/purchases/${result.purchase.id}`);
@@ -95,7 +95,7 @@ export function ImportPurchasePage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link to="/purchases" className="text-sm font-medium text-brand-700 hover:underline">
+      <Link to="/purchases" className="text-sm font-medium text-primary hover:underline">
         ← Purchases
       </Link>
       <div className="mt-2">
@@ -107,7 +107,7 @@ export function ImportPurchasePage() {
 
       <div className="space-y-6">
         <Card title="1. Download the template">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted-foreground">
             Required: product name, quantity, cost price, selling price and low-stock level. A name that matches a
             product (ignoring case and spaces) restocks it and replaces its prices; a new name creates the product, with
             the optional unit, category and SKU.
@@ -146,7 +146,7 @@ export function ImportPurchasePage() {
             type="file"
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             aria-label="Excel file"
-            className="block w-full text-sm text-slate-600 file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:font-medium file:text-brand-800 hover:file:bg-brand-100"
+            className="block w-full text-sm text-muted-foreground file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-primary-soft file:px-4 file:font-medium file:text-primary hover:file:bg-primary-soft"
             onChange={(e) => start(e.target.files?.[0] ?? null)}
           />
           {file && !report && !check.isPending && (
@@ -159,8 +159,8 @@ export function ImportPurchasePage() {
               Check the file
             </Button>
           )}
-          {file && headerMissing && <p className="mt-3 text-sm text-slate-500">Enter the invoice number to check the file.</p>}
-          {check.isPending && <p className="mt-3 text-sm text-slate-500">Checking {file?.name}…</p>}
+          {file && headerMissing && <p className="mt-3 text-sm text-muted-foreground">Enter the invoice number to check the file.</p>}
+          {check.isPending && <p className="mt-3 text-sm text-muted-foreground">Checking {file?.name}…</p>}
           {problem && (
             <div className="mt-4">
               <Alert>{problem}</Alert>
@@ -176,19 +176,19 @@ export function ImportPurchasePage() {
             </Alert>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="text-slate-500">
+                <thead className="text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4 font-medium">Row</th>
                     <th className="py-2 pr-4 font-medium">Column</th>
                     <th className="py-2 font-medium">Problem</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {report.errors.map((error, index) => (
                     <tr key={`${error.row}-${error.column}-${index}`}>
                       <td className="py-2 pr-4 tabular-nums">{error.row === 0 ? 'Invoice' : error.row}</td>
                       <td className="py-2 pr-4">{error.column ?? '—'}</td>
-                      <td className="py-2 text-red-700">{error.message}</td>
+                      <td className="py-2 text-danger">{error.message}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -204,7 +204,7 @@ export function ImportPurchasePage() {
             )}
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[36rem] text-left text-sm">
-                <thead className="text-slate-500">
+                <thead className="text-muted-foreground">
                   <tr>
                     <th className="py-2 pr-4 font-medium">Product</th>
                     <th className="py-2 pr-4 text-right font-medium">Quantity</th>
@@ -212,7 +212,7 @@ export function ImportPurchasePage() {
                     <th className="py-2 text-right font-medium">Selling</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {report.rows.map((row) => (
                     <tr key={row.row}>
                       <td className="py-2 pr-4">
@@ -227,10 +227,10 @@ export function ImportPurchasePage() {
                 </tbody>
               </table>
               {report.validRows > report.rows.length && (
-                <p className="mt-2 text-sm text-slate-500">…and {report.validRows - report.rows.length} more.</p>
+                <p className="mt-2 text-sm text-muted-foreground">…and {report.validRows - report.rows.length} more.</p>
               )}
             </div>
-            <p className="mt-4 text-sm text-slate-600">
+            <p className="mt-4 text-sm text-muted-foreground">
               {report.validRows} line{report.validRows === 1 ? '' : 's'}, {report.newProducts} new product
               {report.newProducts === 1 ? '' : 's'}
               {report.validRows === report.rows.length ? ` · total cost ${formatMoney(totalCost, currency)}` : ''}

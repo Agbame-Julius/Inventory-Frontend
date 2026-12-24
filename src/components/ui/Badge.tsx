@@ -1,18 +1,38 @@
 import type { ReactNode } from 'react';
+import { cn } from '../../lib/cn';
 
-type Tone = 'green' | 'gray' | 'red' | 'amber' | 'blue';
+export type Tone = 'green' | 'gray' | 'red' | 'amber' | 'blue' | 'indigo';
 
 const TONES: Record<Tone, string> = {
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  gray: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  red: 'bg-red-50 text-red-700 ring-red-600/20',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-  blue: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+  green: 'bg-success-soft text-success ring-success-border',
+  gray: 'bg-muted text-muted-foreground ring-border',
+  red: 'bg-danger-soft text-danger ring-danger-border',
+  amber: 'bg-warning-soft text-warning ring-warning-border',
+  blue: 'bg-info-soft text-info ring-info-border',
+  indigo: 'bg-primary-soft text-primary-soft-foreground ring-primary/30',
 };
 
-export function Badge({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) {
+/** A small pill. Status pills also carry an icon so they read without colour (see StatusBadge). */
+export function Badge({
+  tone = 'gray',
+  icon,
+  children,
+  className,
+}: {
+  tone?: Tone;
+  icon?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset [&_svg]:size-3.5',
+        TONES[tone],
+        className,
+      )}
+    >
+      {icon}
       {children}
     </span>
   );

@@ -1,36 +1,45 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Banknote,
+  HandCoins,
+  PiggyBank,
+  ReceiptText,
+  ShoppingCart,
+  TrendingUp,
+  Truck,
+} from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
-import { buttonClassName } from '../../components/ui/Button';
+import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { ErrorState, LoadingState, PageHeader } from '../../components/ui/States';
-import { TextField } from '../../components/ui/TextField';
-import { periodRange, PERIOD_LABELS, todayIn, type DateRange } from '../../lib/dates';
+import { DateRangePicker, type RangeValue } from '../../components/ui/DateRangePicker';
+import { MoneyText } from '../../components/ui/MoneyText';
+import { SkeletonCards } from '../../components/ui/Skeleton';
+import { change, StatCard } from '../../components/ui/StatCard';
+import { ErrorState, PageHeader } from '../../components/ui/States';
+import { SegmentedControl } from '../../components/ui/Tabs';
+import { periodRange, todayIn } from '../../lib/dates';
 import { formatMoney, formatNumber, formatQuantity } from '../../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { PAYMENT_LABELS } from '../sales/api';
 import { fetchDashboard, reportKeys, type DashboardReport, type ProductPerformance } from './api';
 import { TrendChart } from './TrendChart';
 
-type Choice = 'today' | 'week' | 'month' | 'custom';
-const CHOICES: Choice[] = ['today', 'week', 'month', 'custom'];
-
-/** Tenant admin home: how the business is doing over a period. */
+/** Tenant admin home: how the business is doing over a period, and what is owed both ways. */
 export function DashboardPage() {
   const { user } = useAuth();
   const zone = user?.tenantTimezone;
   const today = todayIn(zone);
-  const [choice, setChoice] = useState<Choice>('today');
-  const [custom, setCustom] = useState<DateRange>({ from: today, to: today });
+  const [period, setPeriod] = useState<RangeValue>({ choice: 'today', range: periodRange('today', zone) });
+  const range = period.range ?? { from: today, to: today };
 
-  const range = choice === 'custom' ? custom : periodRange(choice, zone);
-  const invalid = choice === 'custom' && (!custom.from || !custom.to || custom.to < custom.from);
   const report = useQuery({
     queryKey: reportKeys.dashboard(range.from, range.to),
     queryFn: () => fetchDashboard(range.from, range.to),
     placeholderData: keepPreviousData,
-    enabled: !invalid,
   });
 
   return (
@@ -39,89 +48,118 @@ export function DashboardPage() {
         title="Dashboard"
         description={user?.tenantName}
         actions={
-          <Link to="/sell" className={buttonClassName()}>
-            New sale
-          </Link>
+          <>
+            <DateRangePicker
+              value={period}
+              onChange={setPeriod}
+              options={['today', 'yesterday', 'week', 'month', 'last30']}
+              today={today}
+              timeZone={zone}
+            />
+            <Button asChild>
+              <Link to="/sell">
+                <ShoppingCart aria-hidden />
+                New sale
+              </Link>
+            </Button>
+          </>
         }
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
-          {CHOICES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={choice === c}
-              onClick={() => setChoice(c)}
-              className={`min-h-9 rounded-full border px-3 text-sm font-medium ${
-                choice === c ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {c === 'custom' ? 'Custom' : PERIOD_LABELS[c]}
-            </button>
-          ))}
-        </div>
-        {choice === 'custom' && (
-          <div className="flex gap-3">
-            <TextField label="From" type="date" value={custom.from} max={today} onChange={(e) => setCustom((r) => ({ ...r, from: e.target.value }))} />
-            <TextField
-              label="To"
-              type="date"
-              value={custom.to}
-              max={today}
-              onChange={(e) => setCustom((r) => ({ ...r, to: e.target.value }))}
-              error={invalid ? 'Must be on or after the start date' : undefined}
-            />
-          </div>
-        )}
-      </div>
-
-      {!invalid && report.isPending && <LoadingState />}
+      {report.isPending && <SkeletonCards count={6} />}
       {report.isError && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
-      {!invalid && report.data && <DashboardBody report={report.data} currency={user?.currencyCode} />}
+      {report.data && <DashboardBody report={report.data} />}
     </div>
   );
 }
 
-function DashboardBody({ report, currency }: { report: DashboardReport; currency?: string }) {
-  const { totals, previous } = report;
+function DashboardBody({ report }: { report: DashboardReport }) {
+  const { totals, previous, receivables, payables } = report;
+  const { user } = useAuth();
+  const currency = user?.currencyCode;
   const money = (v: number) => formatMoney(v, currency);
   const margin = Number(totals.revenue) > 0 ? (Number(totals.profit) / Number(totals.revenue)) * 100 : null;
   const salesLink = (extra = '') => `/sales?from=${report.from}&to=${report.to}${extra}`;
+  const vs = `vs previous ${dayCount(report)}`;
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Revenue" value={money(totals.revenue)} change={change(totals.revenue, previous.revenue)} />
-        <Kpi
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          label="Revenue"
+          icon={TrendingUp}
+          value={money(totals.revenue)}
+          trend={{ change: change(Number(totals.revenue), Number(previous.revenue)), label: vs }}
+          note={Number(totals.creditSales) > 0 ? `${money(totals.creditSales)} on credit` : undefined}
+          to={salesLink()}
+        />
+        <StatCard
           label="Profit"
+          icon={PiggyBank}
+          tone="success"
           value={money(totals.profit)}
-          change={change(totals.profit, previous.profit)}
+          trend={{ change: change(Number(totals.profit), Number(previous.profit)), label: vs }}
           note={margin === null ? undefined : `${margin.toFixed(1)}% margin`}
         />
-        <Kpi label="Transactions" value={formatNumber(totals.saleCount)} change={change(totals.saleCount, previous.saleCount)} />
-        <Kpi
-          label="Average sale"
-          value={money(totals.averageSale)}
-          note={totals.voidedCount > 0 ? `${formatNumber(totals.voidedCount)} voided, not counted` : undefined}
+        <StatCard
+          label="Cash collected"
+          icon={Banknote}
+          value={money(totals.cashCollected)}
+          trend={{ change: change(Number(totals.cashCollected), Number(previous.cashCollected)), label: vs }}
+          note={Number(totals.debtsCollected) !== 0 ? `incl. ${money(totals.debtsCollected)} from debtors` : 'Sales paid at the till'}
+        />
+        <StatCard
+          label="Outstanding credit (receivables)"
+          icon={HandCoins}
+          tone={Number(receivables.overdueAmount) > 0 ? 'warning' : 'default'}
+          value={money(receivables.totalOutstanding)}
+          note={
+            Number(receivables.overdueAmount) > 0
+              ? `${money(receivables.overdueAmount)} overdue · ${formatNumber(receivables.debtorCount)} debtors`
+              : `${formatNumber(receivables.debtorCount)} debtors`
+          }
+          to="/debtors"
+        />
+        <StatCard
+          label="Payables outstanding"
+          icon={Truck}
+          tone={Number(payables.overdueAmount) > 0 ? 'danger' : 'default'}
+          value={money(payables.totalPayable)}
+          note={
+            Number(payables.overdueAmount) > 0
+              ? `${money(payables.overdueAmount)} overdue · ${formatNumber(payables.supplierCount)} suppliers`
+              : `${formatNumber(payables.supplierCount)} suppliers`
+          }
+          to="/payables"
+        />
+        <StatCard
+          label="Transactions"
+          icon={ReceiptText}
+          value={formatNumber(totals.saleCount)}
+          trend={{ change: change(totals.saleCount, previous.saleCount), label: vs }}
+          note={
+            totals.voidedCount > 0
+              ? `Average ${money(totals.averageSale)} · ${formatNumber(totals.voidedCount)} voided`
+              : `Average ${money(totals.averageSale)}`
+          }
         />
       </dl>
-      <p className="-mt-3 text-xs text-slate-500">Changes compare with the {dayCount(report)} before this period.</p>
 
-      <Card title="Sales trend">
+      <Card title="Sales trend" description="Revenue includes credit sales on the day they were made.">
         {report.trend.length > 1 ? (
           <TrendChart trend={report.trend} granularity={report.granularity} currency={currency} />
         ) : (
-          <p className="text-sm text-slate-500">Choose a longer period, such as this week or this month, to see the trend.</p>
+          <p className="text-sm text-muted-foreground">Choose a longer period, such as this week or this month, to see the trend.</p>
         )}
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ProductsCard report={report} currency={currency} salesLink={salesLink} />
-
+        <ProductsCard report={report} salesLink={salesLink} />
+        <LowStockCard report={report} />
+        <CreditCard report={report} />
         <Card title="Sales per person">
           {report.salesPersons.length === 0 ? (
-            <p className="text-sm text-slate-500">No sales persons yet.</p>
+            <p className="text-sm text-muted-foreground">No sales persons yet.</p>
           ) : (
             <SharedBars
               rows={report.salesPersons.map((p) => ({
@@ -130,8 +168,8 @@ function DashboardBody({ report, currency }: { report: DashboardReport; currency
                 label: (
                   <>
                     {p.fullName}
-                    {p.role === 'TENANT_ADMIN' && <span className="text-slate-500"> (admin)</span>}
-                    {!p.active && <span className="text-slate-500"> (inactive)</span>}
+                    {p.role === 'TENANT_ADMIN' && <span className="text-muted-foreground"> (admin)</span>}
+                    {!p.active && <span className="text-muted-foreground"> (inactive)</span>}
                   </>
                 ),
                 detail: `${formatNumber(p.saleCount)} ${p.saleCount === 1 ? 'sale' : 'sales'} · profit ${money(p.profit)}`,
@@ -141,12 +179,9 @@ function DashboardBody({ report, currency }: { report: DashboardReport; currency
             />
           )}
         </Card>
-
-        <LowStockCard report={report} />
-
         <Card title="Payment methods">
           {report.paymentMethods.length === 0 ? (
-            <p className="text-sm text-slate-500">No sales in this period.</p>
+            <p className="text-sm text-muted-foreground">No sales in this period.</p>
           ) : (
             <SharedBars
               rows={report.paymentMethods.map((p) => ({
@@ -167,43 +202,9 @@ function DashboardBody({ report, currency }: { report: DashboardReport; currency
 
 // ------------------------------------------------------------------ pieces
 
-type Change = { percent: number } | { fromZero: true } | null;
-
-/** Relative change vs the previous period; null when both are zero. */
-export function change(current: number, previous: number): Change {
-  const now = Number(current);
-  const before = Number(previous);
-  if (before === 0) {
-    return now === 0 ? null : { fromZero: true };
-  }
-  return { percent: ((now - before) / Math.abs(before)) * 100 };
-}
-
 function dayCount(report: DashboardReport): string {
   const days = Math.round((Date.parse(report.to) - Date.parse(report.from)) / 86_400_000) + 1;
   return days === 1 ? 'day' : `${days} days`;
-}
-
-function Kpi({ label, value, change: delta, note }: { label: string; value: string; change?: Change; note?: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{value}</dd>
-      {delta && (
-        <dd className="mt-1 text-xs text-slate-600">
-          {'fromZero' in delta ? (
-            'None in the previous period'
-          ) : (
-            <>
-              <span aria-hidden>{delta.percent >= 0 ? '▲' : '▼'}</span>{' '}
-              {delta.percent >= 0 ? 'Up' : 'Down'} {Math.abs(delta.percent).toFixed(0)}% vs previous
-            </>
-          )}
-        </dd>
-      )}
-      {note && <dd className="mt-1 text-xs text-slate-500">{note}</dd>}
-    </div>
-  );
 }
 
 /** Rows with a thin bar showing each one's share of the largest value. */
@@ -217,15 +218,15 @@ function SharedBars({
     <ul className="space-y-1">
       {rows.map((r) => (
         <li key={r.key}>
-          <Link to={r.to} className="block rounded-lg px-2 py-2 hover:bg-slate-50">
+          <Link to={r.to} className="block rounded-lg px-2 py-2 hover:bg-accent/60">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate font-medium text-slate-900">{r.label}</span>
-              <span className="shrink-0 font-medium tabular-nums text-slate-900">{r.valueText}</span>
+              <span className="min-w-0 truncate font-medium text-foreground">{r.label}</span>
+              <span className="shrink-0 font-medium tabular-nums text-foreground">{r.valueText}</span>
             </div>
-            <div className="mt-1.5 h-1.5 rounded-full bg-slate-100" aria-hidden>
-              <div className="h-1.5 rounded-full bg-brand-600" style={{ width: max > 0 ? `${(r.value / max) * 100}%` : '0%' }} />
+            <div className="mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden>
+              <div className="h-1.5 rounded-full bg-primary" style={{ width: max > 0 ? `${(r.value / max) * 100}%` : '0%' }} />
             </div>
-            <p className="mt-1 text-xs text-slate-500">{r.detail}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{r.detail}</p>
           </Link>
         </li>
       ))}
@@ -236,15 +237,7 @@ function SharedBars({
 type Ranking = 'top' | 'lowest';
 type Measure = 'quantity' | 'revenue';
 
-function ProductsCard({
-  report,
-  currency,
-  salesLink,
-}: {
-  report: DashboardReport;
-  currency?: string;
-  salesLink: (extra?: string) => string;
-}) {
+function ProductsCard({ report, salesLink }: { report: DashboardReport; salesLink: (extra?: string) => string }) {
   const [ranking, setRanking] = useState<Ranking>('top');
   const [measure, setMeasure] = useState<Measure>('quantity');
   const lists: Record<`${Ranking}-${Measure}`, ProductPerformance[]> = {
@@ -257,33 +250,51 @@ function ProductsCard({
 
   return (
     <Card title="Products">
-      <div className="flex flex-wrap gap-2">
-        <Toggle<Ranking> label="Ranking" value={ranking} onChange={setRanking} options={[['top', 'Top sellers'], ['lowest', 'Lowest sellers']]} />
-        <Toggle<Measure> label="Measure" value={measure} onChange={setMeasure} options={[['quantity', 'By quantity'], ['revenue', 'By revenue']]} />
+      <div className="flex flex-wrap gap-3">
+        <SegmentedControl<Ranking>
+          label="Ranking"
+          value={ranking}
+          onChange={setRanking}
+          options={[
+            { value: 'top', label: 'Top sellers' },
+            { value: 'lowest', label: 'Lowest sellers' },
+          ]}
+        />
+        <SegmentedControl<Measure>
+          label="Measure"
+          value={measure}
+          onChange={setMeasure}
+          options={[
+            { value: 'quantity', label: 'By quantity' },
+            { value: 'revenue', label: 'By revenue' },
+          ]}
+        />
       </div>
-      {ranking === 'lowest' && <p className="mt-3 text-xs text-slate-500">Products on sale, including those that sold nothing.</p>}
+      {ranking === 'lowest' && <p className="mt-3 text-xs text-muted-foreground">Products on sale, including those that sold nothing.</p>}
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No products sold in this period.</p>
+        <p className="mt-4 text-sm text-muted-foreground">No products sold in this period.</p>
       ) : (
-        <ol className="mt-3 divide-y divide-slate-100">
+        <ol className="mt-3 divide-y divide-border">
           {rows.map((p, i) => (
             <li key={p.productId}>
-              <Link to={salesLink(`&productId=${p.productId}`)} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-50">
+              <Link to={salesLink(`&productId=${p.productId}`)} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-accent/60">
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className="w-5 shrink-0 text-right text-sm tabular-nums text-slate-400">{i + 1}</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground">
+                    {i + 1}
+                  </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-slate-900">{p.name}</span>
-                    <span className="block text-xs text-slate-500">
+                    <span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
+                    <span className="block text-xs text-muted-foreground">
                       {p.sku} · {formatNumber(p.saleCount)} {p.saleCount === 1 ? 'sale' : 'sales'}
                     </span>
                   </span>
                 </span>
                 <span className="shrink-0 text-right text-sm tabular-nums">
-                  <span className="block font-medium text-slate-900">
-                    {measure === 'quantity' ? formatQuantity(p.quantity, p.unit) : formatMoney(p.revenue, currency)}
+                  <span className="block font-medium text-foreground">
+                    {measure === 'quantity' ? formatQuantity(p.quantity, p.unit) : <MoneyText value={p.revenue} />}
                   </span>
-                  <span className="block text-xs text-slate-500">
-                    {measure === 'quantity' ? formatMoney(p.revenue, currency) : formatQuantity(p.quantity, p.unit)}
+                  <span className="block text-xs text-muted-foreground">
+                    {measure === 'quantity' ? <MoneyText value={p.revenue} /> : formatQuantity(p.quantity, p.unit)}
                   </span>
                 </span>
               </Link>
@@ -295,57 +306,36 @@ function ProductsCard({
   );
 }
 
-function Toggle<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: [T, string][];
-}) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-slate-300 p-0.5">
-      {options.map(([option, text]) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={value === option}
-          onClick={() => onChange(option)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium ${value === option ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function LowStockCard({ report }: { report: DashboardReport }) {
   const { lowCount, outCount, items } = report.lowStock;
   return (
-    <Card title="Low stock">
+    <Card
+      title="Low stock"
+      actions={
+        <Link to="/inventory?low=1" className="inline-flex items-center gap-1 rounded text-sm font-medium text-primary hover:underline">
+          View all <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      }
+    >
       {lowCount + outCount === 0 ? (
-        <p className="text-sm text-slate-500">All products are above their low-stock level.</p>
+        <p className="text-sm text-muted-foreground">All products are above their low-stock level.</p>
       ) : (
         <>
           <div className="flex gap-2">
             {outCount > 0 && <Badge tone="red">{formatNumber(outCount)} out of stock</Badge>}
             {lowCount > 0 && <Badge tone="amber">{formatNumber(lowCount)} running low</Badge>}
           </div>
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-border">
             {items.map((item) => (
               <li key={item.productId}>
-                <Link to={`/products/${item.productId}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-50">
+                <Link to={`/products/${item.productId}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-accent/60">
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-slate-900">{item.name}</span>
-                    <span className="block text-xs text-slate-500">
+                    <span className="block truncate text-sm font-medium text-foreground">{item.name}</span>
+                    <span className="block text-xs text-muted-foreground">
                       {item.sku} · low-stock level {formatQuantity(item.lowStockThreshold, item.unit)}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-sm font-medium tabular-nums ${Number(item.stockQuantity) <= 0 ? 'text-red-700' : 'text-amber-700'}`}>
+                  <span className={`shrink-0 text-sm font-medium tabular-nums ${Number(item.stockQuantity) <= 0 ? 'text-danger' : 'text-warning'}`}>
                     {Number(item.stockQuantity) <= 0 ? 'Out of stock' : `${formatQuantity(item.stockQuantity, item.unit)} left`}
                   </span>
                 </Link>
@@ -354,10 +344,83 @@ function LowStockCard({ report }: { report: DashboardReport }) {
           </ul>
         </>
       )}
-      <Link to="/stock?low=1" className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline">
-        View all low stock →
-      </Link>
     </Card>
   );
 }
 
+/** Receivables and payables side by side: owed to us, owed by us. */
+function CreditCard({ report }: { report: DashboardReport }) {
+  const { receivables, payables } = report;
+  return (
+    <Card title="Credit" description="Owed to and by the business now; collected and paid out in this period.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CreditColumn
+          title="Receivables"
+          to="/debtors"
+          linkLabel="Open Debtors"
+          total={receivables.totalOutstanding}
+          overdue={receivables.overdueAmount}
+          lines={[
+            [`${formatNumber(receivables.debtorCount)} debtors`, `${formatNumber(receivables.openSaleCount)} open sales`],
+            ['Collected', <MoneyText key="c" value={receivables.collected} />],
+          ]}
+        />
+        <CreditColumn
+          title="Payables"
+          to="/payables"
+          linkLabel="Open Payables"
+          total={payables.totalPayable}
+          overdue={payables.overdueAmount}
+          lines={[
+            [`${formatNumber(payables.supplierCount)} suppliers`, `${formatNumber(payables.openInvoiceCount)} open invoices`],
+            ['Paid out', <MoneyText key="p" value={payables.paid} />],
+          ]}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function CreditColumn({
+  title,
+  to,
+  linkLabel,
+  total,
+  overdue,
+  lines,
+}: {
+  title: string;
+  to: string;
+  linkLabel: string;
+  total: number;
+  overdue: number;
+  lines: [ReactNode, ReactNode][];
+}) {
+  return (
+    <div className="rounded-lg border border-border p-4">
+      <p className="text-sm font-medium text-muted-foreground">{title}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight">
+        <MoneyText value={total} />
+      </p>
+      {Number(overdue) > 0 ? (
+        <p className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-danger">
+          <AlertTriangle className="size-4" aria-hidden />
+          <MoneyText value={overdue} /> overdue
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-muted-foreground">Nothing overdue</p>
+      )}
+      <dl className="mt-3 space-y-1.5 text-sm">
+        {lines.map(([label, value], i) => (
+          <div key={i} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link to={to} className="mt-3 inline-flex items-center gap-1 rounded text-sm font-medium text-primary hover:underline">
+        {linkLabel} <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    </div>
+  );
+}

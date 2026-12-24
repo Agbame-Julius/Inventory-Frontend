@@ -41,7 +41,7 @@ export interface Product {
 
 /**
  * The edits an admin can make by hand. Products are created, restocked and
- * priced by purchases; stock is corrected with an adjustment on the Stock page.
+ * priced by purchases; stock is corrected with an adjustment on the Inventory page.
  */
 export interface ProductUpdateInput {
   name: string;
@@ -82,6 +82,11 @@ export interface StockMovement {
 export interface Category {
   id: string;
   name: string;
+  archived?: boolean;
+  /** Every product in it, archived ones too. */
+  productCount?: number;
+  /** Products still on sale; archiving needs this to be 0. */
+  activeProductCount?: number;
 }
 
 export interface ProductListParams {
@@ -103,6 +108,7 @@ export const productKeys = {
   movements: (id: string, page: number) => ['products', 'movements', id, page] as const,
   ledger: (page: number) => ['products', 'ledger', page] as const,
   categories: ['categories'] as const,
+  allCategories: ['categories', 'all'] as const,
 };
 
 export async function fetchProducts(params: ProductListParams): Promise<PageResponse<Product>> {
@@ -145,7 +151,7 @@ export async function restoreProduct(id: string): Promise<Product> {
   return data;
 }
 
-export interface StockAdjustmentResult {
+export interface InventoryAdjustmentResult {
   productId: string;
   productName: string;
   unit: string;
@@ -154,20 +160,20 @@ export interface StockAdjustmentResult {
 }
 
 /** A manual correction: signed quantity, reason required (an ADJUSTMENT in the ledger). */
-export async function adjustStock(productId: string, quantity: string, reason: string): Promise<StockAdjustmentResult> {
-  const { data } = await http.post<StockAdjustmentResult>('/v1/stock/adjustments', { productId, quantity, reason });
+export async function adjustInventory(productId: string, quantity: string, reason: string): Promise<InventoryAdjustmentResult> {
+  const { data } = await http.post<InventoryAdjustmentResult>('/v1/inventory/adjustments', { productId, quantity, reason });
   return data;
 }
 
 export async function fetchProductMovements(id: string, page: number): Promise<PageResponse<StockMovement>> {
-  const { data } = await http.get<PageResponse<StockMovement>>(`/v1/products/${id}/stock-movements`, {
+  const { data } = await http.get<PageResponse<StockMovement>>(`/v1/products/${id}/movements`, {
     params: { page, size: 20 },
   });
   return data;
 }
 
 export async function fetchLedger(page: number): Promise<PageResponse<StockMovement>> {
-  const { data } = await http.get<PageResponse<StockMovement>>('/v1/stock-movements', { params: { page, size: 20 } });
+  const { data } = await http.get<PageResponse<StockMovement>>('/v1/inventory/movements', { params: { page, size: 20 } });
   return data;
 }
 
@@ -181,13 +187,34 @@ export async function createCategory(name: string): Promise<Category> {
   return data;
 }
 
-// ------------------------------------------------------------------ Stock report
+/** All categories including archived ones, for the Categories dialog. */
+export async function fetchAllCategories(): Promise<Category[]> {
+  const { data } = await http.get<Category[]>('/v1/categories', { params: { includeArchived: true } });
+  return data;
+}
+
+export async function renameCategory(id: string, name: string): Promise<Category> {
+  const { data } = await http.put<Category>(`/v1/categories/${id}`, { name });
+  return data;
+}
+
+export async function archiveCategory(id: string): Promise<Category> {
+  const { data } = await http.post<Category>(`/v1/categories/${id}/archive`);
+  return data;
+}
+
+export async function restoreCategory(id: string): Promise<Category> {
+  const { data } = await http.post<Category>(`/v1/categories/${id}/restore`);
+  return data;
+}
+
+// ------------------------------------------------------------------ Inventory report
 
 /**
  * One product over the report period, rebuilt from the stock ledger:
  * opening + purchased - sold + adjusted = closing.
  */
-export interface StockReportRow {
+export interface InventoryReportRow {
   productId: string;
   productName: string;
   sku: string;
@@ -201,6 +228,8 @@ export interface StockReportRow {
   /** Manual adjustments, signed. */
   adjusted: number;
   closing: number;
+  /** Closing quantity x the cost price in effect then. */
+  closingValue?: number;
   currentStock: number;
   lowStockThreshold: number;
   stockStatus: StockStatus;
@@ -208,14 +237,16 @@ export interface StockReportRow {
   archived: boolean;
 }
 
-export interface StockReport {
+export interface InventoryReport {
   from: string;
   to: string;
   timezone: string;
-  rows: PageResponse<StockReportRow>;
+  rows: PageResponse<InventoryReportRow>;
+  /** Value of every matching product at the end of {@code to}: the balance sheet's inventory. */
+  closingValue?: number;
 }
 
-export type StockReportSort =
+export type InventoryReportSort =
   | 'name'
   | 'sku'
   | 'opening'
@@ -225,22 +256,22 @@ export type StockReportSort =
   | 'closing'
   | 'currentStock';
 
-export interface StockReportParams {
+export interface InventoryReportParams {
   from: string;
   to: string;
   search: string;
   lowOnly: boolean;
-  sort: `${StockReportSort},${'asc' | 'desc'}`;
+  sort: `${InventoryReportSort},${'asc' | 'desc'}`;
   page: number;
   size: number;
 }
 
-export const stockKeys = {
-  all: ['stock'] as const,
-  report: (params: StockReportParams) => ['stock', 'report', params] as const,
+export const inventoryKeys = {
+  all: ['inventory'] as const,
+  report: (params: InventoryReportParams) => ['inventory', 'report', params] as const,
 };
 
-function reportQuery(params: Omit<StockReportParams, 'page' | 'size'>) {
+function reportQuery(params: Omit<InventoryReportParams, 'page' | 'size'>) {
   return {
     from: params.from,
     to: params.to,
@@ -250,21 +281,21 @@ function reportQuery(params: Omit<StockReportParams, 'page' | 'size'>) {
   };
 }
 
-export async function fetchStockReport(params: StockReportParams): Promise<StockReport> {
-  const { data } = await http.get<StockReport>('/v1/stock/report', {
+export async function fetchInventoryReport(params: InventoryReportParams): Promise<InventoryReport> {
+  const { data } = await http.get<InventoryReport>('/v1/inventory/report', {
     params: { ...reportQuery(params), page: params.page, size: params.size },
   });
   return data;
 }
 
 /** Downloads the report (all matching products, same filters) as a CSV file. */
-export async function downloadStockCsv(params: Omit<StockReportParams, 'page' | 'size'>): Promise<void> {
-  const { data } = await http.get<Blob>('/v1/stock/report.csv', {
+export async function downloadInventoryCsv(params: Omit<InventoryReportParams, 'page' | 'size'>): Promise<void> {
+  const { data } = await http.get<Blob>('/v1/inventory/report.csv', {
     params: reportQuery(params),
     responseType: 'blob',
     timeout: 120_000,
   });
-  saveBlob(data, `stock-${params.from}-to-${params.to}.csv`);
+  saveBlob(data, `inventory-${params.from}-to-${params.to}.csv`);
 }
 
 /** Offers {@code blob} as a download named {@code filename}. */

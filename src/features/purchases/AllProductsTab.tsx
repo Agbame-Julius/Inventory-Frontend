@@ -26,7 +26,7 @@ type Column =
   | 'stockValueCost'
   | 'stockValueSelling';
 
-const selectClass = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm';
+const selectClass = 'min-h-11 rounded-lg border border-input bg-card px-3 text-base sm:text-sm';
 
 /** Every product with its stock, prices and what the stock is worth. */
 export function AllProductsTab() {
@@ -121,12 +121,12 @@ export function AllProductsTab() {
       )}
       {products.isSuccess && products.data.content.length > 0 && (
         <div>
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full min-w-[56rem] text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+              <thead className="border-b border-border bg-muted/60 text-muted-foreground">
                 <tr>
                   {header('Product', 'name', 'left')}
-                  {header('In stock', 'stockQuantity')}
+                  {header('Quantity', 'stockQuantity')}
                   {header('Cost price', 'costPrice')}
                   {header('Selling price', 'sellingPrice')}
                   {header('Low-stock level', 'lowStockThreshold')}
@@ -134,14 +134,14 @@ export function AllProductsTab() {
                   {header('Value at selling', 'stockValueSelling')}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {products.data.content.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
+                  <tr key={p.id} className="hover:bg-accent/60">
                     <td className="px-3 py-3">
-                      <Link to={`/products/${p.id}`} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">
+                      <Link to={`/products/${p.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
                         {p.name}
                       </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span>
                           {p.sku}
                           {p.categoryName ? ` · ${p.categoryName}` : ''}

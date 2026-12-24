@@ -77,13 +77,13 @@ export function SalesPersonsPage() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name, phone or email"
           aria-label="Search sales persons"
-          className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+          className="min-h-11 flex-1 rounded-lg border border-input bg-card px-3 text-base sm:text-sm"
         />
         <select
           aria-label="Filter by status"
           value={status}
           onChange={(e) => setStatus(e.target.value as StaffStatusFilter)}
-          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base sm:w-44 sm:text-sm"
+          className="min-h-11 rounded-lg border border-input bg-card px-3 text-base sm:w-44 sm:text-sm"
         >
           <option value="all">All</option>
           <option value="active">Active</option>
@@ -101,20 +101,20 @@ export function SalesPersonsPage() {
       {list.isSuccess && list.data.content.length > 0 && (
         <ul className="space-y-3">
           {list.data.content.map((person) => (
-            <li key={person.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <li key={person.id} className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-slate-900">{person.fullName}</p>
+                    <p className="font-medium text-foreground">{person.fullName}</p>
                     {person.active ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>}
                     {person.mustChangePassword && <Badge tone="blue">Temporary password</Badge>}
                     {person.lastSmsStatus === 'FAILED' && <SmsStatusBadge status="FAILED" />}
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {person.phone}
                     {person.email ? ` · ${person.email}` : ''}
                   </p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-muted-foreground">
                     Last sign-in: {person.lastLoginAt ? formatDateTime(person.lastLoginAt) : 'never'}
                   </p>
                 </div>

@@ -12,7 +12,7 @@ The API lives in the sibling repo `inventory-backend`.
 > profit, search/sort/paging) and a Purchase History tab (today by default, totals without voided
 > purchases, expandable rows); New Purchase with product-name suggestions, new-product fields and
 > live totals; import a purchase from Excel (check, then save); purchase page with voiding.
-> Product page (small edits, archive, "Buy more", adjust stock, history). **Stock** page: opening,
+> Product page (small edits, archive, "Buy more", adjust stock, history). **Inventory** page (was "Stock"; `/stock` redirects): opening,
 > purchased, sold, adjustments, closing and current stock per product for today, this week, this
 > month or custom dates, low-stock filter, sorting, CSV export and adjustments.
 > Staff (add, edit, activate/deactivate, reset password by SMS).
@@ -22,6 +22,26 @@ The API lives in the sibling repo `inventory-backend`.
 > period, a revenue/profit trend chart, top and lowest sellers, sales per person, payment methods
 > and low stock, for today, this week, this month or custom dates; people, products and payment
 > methods link to the matching sales. `/status` still shows whether the API is reachable.
+>
+> **Revision 3:** a new design system (light theme by default with a dark toggle, Inter, indigo,
+> Radix-based components, Lucide icons), a collapsible sidebar and top bar with the business logo,
+> a distinct console look for the super admin and a phone-first till with bottom navigation.
+> **Credit sales** (customer lookup with what they already owe), a **Debtors** page (by customer /
+> by sale, status filters, record and reverse payments), **credit purchases** with supplier
+> suggestions, a **Payables** page, payment status on Sales and Purchase History, and receivables,
+> payables and cash collected on the dashboard. Sales persons see only their own debts and never
+> cost or profit.
+>
+> **Revision 4:** the purchase line's category is a search-as-you-type field that creates a
+> category when the name is new ("New category" badge), plus a Categories dialog (rename,
+> archive, restore). A **Finance** section for admins: **Expenses**, **Capital & loans** (owner
+> capital, drawings, loans and repayments, settling debts from before the app), **Opening
+> balances** (one-time setup; opening stock is recorded as an opening-stock purchase),
+> **Profit & loss**, **Balance sheet** (as-at date, comparison, balance check, drill-down into
+> receivables, payables, inventory and each cash account, asset charts) and **Financial ratios**
+> (status, trend, formula tooltips, a plain-language summary, a help drawer and a 12-month
+> chart). Statements export to CSV and PDF and print cleanly. Payments and paid-now purchases
+> name the account the money went into or came from.
 
 ## Stack
 
@@ -101,6 +121,7 @@ develop over plain HTTP in Safari or on a LAN IP, set `AUTH_COOKIE_SECURE=false`
 |---|---|---|
 | `VITE_API_BASE_URL` | build | API base path seen by the browser (default `/api`) |
 | `VITE_DEV_PROXY_TARGET` | `npm run dev` | Where the dev server forwards `/api` |
+| `VITE_APP_NAME` | build | Product name in the sidebar, sign-in page and tab title (default `Inventory`) |
 | `BACKEND_URL` | nginx container | Backend address as seen from the container |
 | `FRONTEND_PORT` | compose | Host port (default 3000) |
 
@@ -114,19 +135,49 @@ develop over plain HTTP in Safari or on a LAN IP, set `AUTH_COOKIE_SECURE=false`
 | `npm test` | Run tests once (Vitest + jsdom) |
 | `npm run test:watch` | Tests in watch mode |
 
+## PDF exports
+
+Statements are exported as real PDF files in the browser with jsPDF and jspdf-autotable
+(`features/accounting/pdf.ts`), loaded only when someone exports. The header carries the business
+name, the period or "as at" date and the currency. Print also works (`window.print()` with print
+styles).
+
+## Design system
+
+Tokens (colours, radii, shadows, light and dark) are CSS variables in `src/index.css`, mapped into
+Tailwind v4 with `@theme inline`; components use the token classes (`bg-card`, `text-muted-foreground`,
+`bg-primary`, …), never raw palette colours, so dark mode and a rebrand are one file. The theme
+(`light`, `dark` or `system`) is kept in `localStorage` (`inventory.theme`) and applied before the
+first paint. Text and controls meet WCAG AA contrast in both themes; motion respects
+`prefers-reduced-motion`; receipts print cleanly.
+
+Components in `src/components/ui`: Button, Card, Badge, StatusBadge, Alert, form fields, Modal and
+ConfirmDialog (Radix Dialog), DropdownMenu and RowActions, Tabs and SegmentedControl, DataTable
+(sticky header, sorting, row actions, pagination, empty state, cards on phones), DateRangePicker,
+StatCard (with trend), MoneyText, Skeletons, ThemeToggle.
+
+**Style guide:** run `npm run dev` and open `/design` to see every component in both themes. The
+route only exists in development builds.
+
 ## Project layout
 
 ```
 src/
 ├── app/           App shell, routes, navigation per role, layouts
-├── components/    Shared UI (Button, TextField, Card, Alert, Badge, ConfirmDialog, Pagination,
-│                  loading/empty/error states, icons)
+├── components/ui  Design-system components (see above)
 ├── features/
 │   ├── auth/      login, forced password change, AuthProvider, guards
 │   ├── account/   profile and change password (every role)
 │   ├── admin/     super admin: overview, tenants list/create/detail
 │   ├── purchases/ Purchases page (All Products, Purchase History), New Purchase, Excel import, voiding
-│   ├── products/  product page and edit, stock page (report, CSV), stock adjustments
+│   ├── accounting/ Expenses, Capital & loans, Opening balances, P&L, Balance sheet, Ratios, PDF export
+│   ├── products/  product page and edit, Categories dialog
+│   ├── inventory/ Inventory page (report, CSV) and adjustments
+│   ├── credit/    shared payment dialogs and payment history
+│   ├── debtors/   Debtors page (admin and sales persons)
+│   ├── payables/  Payables page (admin)
+│   ├── business/  business logo
+│   ├── design/    dev-only style guide (/design)
 │   ├── reports/   admin dashboard and its trend chart
 │   ├── sales/     till (New sale), receipts, My sales, My summary, admin Sales list, voiding
 │   ├── staff/     sales persons

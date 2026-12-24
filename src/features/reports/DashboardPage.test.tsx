@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteObject } from 'react-router-dom';
 import { makeAuth, makeUser, renderWithAuth } from '../../test/renderWithAuth';
 import { fetchDashboard, type DashboardReport } from './api';
-import { change, DashboardPage } from './DashboardPage';
+import { change } from '../../components/ui/StatCard';
+import { debtorSummary } from '../../test/fixtures';
+import { DashboardPage } from './DashboardPage';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
@@ -37,8 +39,32 @@ function report(overrides: Partial<DashboardReport> = {}): DashboardReport {
     to: '2026-12-15',
     timezone: 'Africa/Accra',
     granularity: 'DAY',
-    totals: { from: '2026-12-14', to: '2026-12-15', saleCount: 12, revenue: 600, cost: 450, profit: 150, averageSale: 50, voidedCount: 1 },
-    previous: { from: '2026-12-12', to: '2026-12-13', saleCount: 10, revenue: 500, cost: 400, profit: 100, averageSale: 50, voidedCount: 0 },
+    totals: {
+      from: '2026-12-14',
+      to: '2026-12-15',
+      saleCount: 12,
+      revenue: 600,
+      cost: 450,
+      profit: 150,
+      averageSale: 50,
+      voidedCount: 1,
+      creditSales: 100,
+      debtsCollected: 40,
+      cashCollected: 540,
+    },
+    previous: {
+      from: '2026-12-12',
+      to: '2026-12-13',
+      saleCount: 10,
+      revenue: 500,
+      cost: 400,
+      profit: 100,
+      averageSale: 50,
+      voidedCount: 0,
+      creditSales: 0,
+      debtsCollected: 0,
+      cashCollected: 450,
+    },
     trend: [
       { periodStart: '2026-12-14', saleCount: 5, revenue: 250, profit: 60 },
       { periodStart: '2026-12-15', saleCount: 7, revenue: 350, profit: 90 },
@@ -62,6 +88,16 @@ function report(overrides: Partial<DashboardReport> = {}): DashboardReport {
         { productId: 'p-low', name: 'Cooking Oil', sku: 'GRC-3', unit: 'pcs', stockQuantity: 1, lowStockThreshold: 12 },
       ],
     },
+    receivables: debtorSummary(),
+    payables: {
+      from: '2026-12-14',
+      to: '2026-12-15',
+      totalPayable: 6060,
+      overdueAmount: 0,
+      supplierCount: 1,
+      openInvoiceCount: 1,
+      paid: 0,
+    },
     ...overrides,
   };
 }
@@ -72,13 +108,18 @@ describe('DashboardPage', () => {
     vi.mocked(fetchDashboard).mockResolvedValue(report());
   });
 
-  it("shows today's totals with the change against the previous period", async () => {
+  it("shows today's figures with the change against the previous period, cash collected and credit", async () => {
     renderWithAuth(routes, '/dashboard', auth);
 
-    expect(await screen.findAllByText('Up 20% vs previous')).toHaveLength(2); // revenue and transactions
-    expect(screen.getByText('Up 50% vs previous')).toBeInTheDocument(); // profit
+    expect(await screen.findAllByText('+20%')).toHaveLength(3); // revenue, cash collected and transactions
+    expect(screen.getByText('+50%')).toBeInTheDocument(); // profit
     expect(screen.getByText('25.0% margin')).toBeInTheDocument();
-    expect(screen.getByText('1 voided, not counted')).toBeInTheDocument();
+    expect(screen.getByText(/1 voided$/)).toBeInTheDocument();
+    expect(screen.getByText('Cash collected')).toBeInTheDocument();
+    expect(screen.getByText(/incl\. .*40\.00 from debtors/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Outstanding credit \(receivables\)/ })).toHaveAttribute('href', '/debtors');
+    expect(screen.getByRole('link', { name: /Payables outstanding/ })).toHaveAttribute('href', '/payables');
+    expect(screen.getByText(/558\.80 overdue · 3 debtors/)).toBeInTheDocument();
     const [from, to] = vi.mocked(fetchDashboard).mock.calls[0]!;
     expect(from).toBe(to); // "Today"
   });
@@ -109,26 +150,21 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('link', { name: /Cooking Oil/ })).toHaveTextContent('1 pcs left');
   });
 
-  it('asks for a valid custom range before loading', async () => {
+  it('changes the period with the date picker', async () => {
     renderWithAuth(routes, '/dashboard', auth);
     const user = userEvent.setup();
-    await screen.findByText('Up 50% vs previous');
+    await screen.findByText('+50%');
 
-    await user.click(screen.getByRole('button', { name: 'Custom' }));
-    const from = screen.getByLabelText('From');
-    await user.clear(from);
-    await user.type(from, '2026-12-20');
-    expect(screen.getByText('Must be on or after the start date')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'This month' }));
+    await user.click(screen.getByRole('button', { name: 'Period: Today' }));
+    await user.click(await screen.findByRole('button', { name: 'This month' }));
     const last = vi.mocked(fetchDashboard).mock.calls.at(-1)!;
     expect(last[0]).toMatch(/-01$/);
   });
 
   it('works out changes, including from zero', () => {
-    expect(change(120, 100)).toEqual({ percent: 20 });
-    expect(change(50, 100)).toEqual({ percent: -50 });
-    expect(change(10, 0)).toEqual({ fromZero: true });
-    expect(change(0, 0)).toBeNull();
+    expect(change(120, 100)).toBeCloseTo(0.2);
+    expect(change(50, 100)).toBeCloseTo(-0.5);
+    expect(change(10, 0)).toBeNull();
+    expect(change(0, 0)).toBe(0);
   });
 });
