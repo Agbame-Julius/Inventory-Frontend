@@ -1,3 +1,4 @@
+import type { PaymentAccount } from '../accounting/api';
 import { http } from '../../lib/api/http';
 import type { Sale } from '../sales/api';
 import type { Purchase } from '../purchases/api';
@@ -32,6 +33,8 @@ export interface Payment {
   amount: number;
   paidOn: string;
   method: DebtPaymentMethod;
+  /** Where the money went in or came out. */
+  account?: PaymentAccount;
   note?: string;
   reversesPaymentId?: string;
   reversed: boolean;
@@ -44,6 +47,8 @@ export interface PaymentInput {
   /** YYYY-MM-DD; defaults to today on the server. */
   paidOn?: string;
   method: DebtPaymentMethod;
+  /** Left out: the method's usual account. */
+  account?: PaymentAccount;
   note?: string;
 }
 

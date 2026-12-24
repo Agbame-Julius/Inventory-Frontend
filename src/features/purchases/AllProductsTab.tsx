@@ -126,7 +126,7 @@ export function AllProductsTab() {
               <thead className="border-b border-border bg-muted/60 text-muted-foreground">
                 <tr>
                   {header('Product', 'name', 'left')}
-                  {header('In stock', 'stockQuantity')}
+                  {header('Quantity', 'stockQuantity')}
                   {header('Cost price', 'costPrice')}
                   {header('Selling price', 'sellingPrice')}
                   {header('Low-stock level', 'lowStockThreshold')}

@@ -82,6 +82,11 @@ export interface StockMovement {
 export interface Category {
   id: string;
   name: string;
+  archived?: boolean;
+  /** Every product in it, archived ones too. */
+  productCount?: number;
+  /** Products still on sale; archiving needs this to be 0. */
+  activeProductCount?: number;
 }
 
 export interface ProductListParams {
@@ -103,6 +108,7 @@ export const productKeys = {
   movements: (id: string, page: number) => ['products', 'movements', id, page] as const,
   ledger: (page: number) => ['products', 'ledger', page] as const,
   categories: ['categories'] as const,
+  allCategories: ['categories', 'all'] as const,
 };
 
 export async function fetchProducts(params: ProductListParams): Promise<PageResponse<Product>> {
@@ -181,6 +187,27 @@ export async function createCategory(name: string): Promise<Category> {
   return data;
 }
 
+/** All categories including archived ones, for the Categories dialog. */
+export async function fetchAllCategories(): Promise<Category[]> {
+  const { data } = await http.get<Category[]>('/v1/categories', { params: { includeArchived: true } });
+  return data;
+}
+
+export async function renameCategory(id: string, name: string): Promise<Category> {
+  const { data } = await http.put<Category>(`/v1/categories/${id}`, { name });
+  return data;
+}
+
+export async function archiveCategory(id: string): Promise<Category> {
+  const { data } = await http.post<Category>(`/v1/categories/${id}/archive`);
+  return data;
+}
+
+export async function restoreCategory(id: string): Promise<Category> {
+  const { data } = await http.post<Category>(`/v1/categories/${id}/restore`);
+  return data;
+}
+
 // ------------------------------------------------------------------ Inventory report
 
 /**
@@ -201,6 +228,8 @@ export interface InventoryReportRow {
   /** Manual adjustments, signed. */
   adjusted: number;
   closing: number;
+  /** Closing quantity x the cost price in effect then. */
+  closingValue?: number;
   currentStock: number;
   lowStockThreshold: number;
   stockStatus: StockStatus;
@@ -213,6 +242,8 @@ export interface InventoryReport {
   to: string;
   timezone: string;
   rows: PageResponse<InventoryReportRow>;
+  /** Value of every matching product at the end of {@code to}: the balance sheet's inventory. */
+  closingValue?: number;
 }
 
 export type InventoryReportSort =

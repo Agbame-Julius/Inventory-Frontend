@@ -51,8 +51,12 @@ describe('NewPurchasePage', () => {
     await user.type(screen.getByLabelText('Product name'), 'Pineapple Juice');
     const first = screen.getByRole('listitem', { name: 'Line 1' });
     expect(await within(first).findByText('New product')).toBeInTheDocument();
-    await screen.findByRole('option', { name: 'Beverages' });
-    await user.selectOptions(within(first).getByLabelText('Category (optional)'), 'c-1');
+    // The category is a searchable list; typing a name that exists in another case picks that one
+    const category = within(first).getByRole('combobox', { name: /Category/ });
+    await user.type(category, 'bever');
+    await user.click(await within(first).findByRole('option', { name: 'Beverages' }));
+    expect(category).toHaveValue('Beverages');
+    expect(within(first).queryByText('New category')).not.toBeInTheDocument();
     await user.type(within(first).getByLabelText('Quantity (pcs)'), '24');
     await user.type(within(first).getByLabelText('Cost price'), '6');
     await user.type(within(first).getByLabelText('Selling price'), '9.50');
@@ -66,6 +70,14 @@ describe('NewPurchasePage', () => {
     expect(await within(second).findByText('Existing product · restock')).toBeInTheDocument();
     expect(within(second).getByLabelText('Cost price')).toHaveValue('4.50');
     expect(within(second).queryByLabelText('Unit')).not.toBeInTheDocument();
+    // An existing product starts in its own category; a name that doesn't exist will be created
+    const secondCategory = within(second).getByRole('combobox', { name: /Category/ });
+    expect(secondCategory).toHaveValue('Beverages');
+    await user.clear(secondCategory);
+    await user.type(secondCategory, 'Soft   drinks');
+    expect(within(second).getByRole('option', { name: "Create 'Soft drinks'" })).toBeInTheDocument();
+    expect(within(second).getByText('New category')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
     await user.type(within(second).getByLabelText('Quantity (pcs)'), '12');
     await user.clear(within(second).getByLabelText('Selling price'));
     await user.type(within(second).getByLabelText('Selling price'), '7.50');
@@ -92,7 +104,7 @@ describe('NewPurchasePage', () => {
       sellingPrice: '9.50',
       lowStockThreshold: '6',
       unit: 'pcs',
-      categoryId: 'c-1',
+      categoryName: 'Beverages',
       sku: undefined,
     });
     expect(input.lines[1]).toEqual({
@@ -101,6 +113,7 @@ describe('NewPurchasePage', () => {
       unitCost: '4.50',
       sellingPrice: '7.50',
       lowStockThreshold: '5',
+      categoryName: 'Soft drinks',
     });
   });
 

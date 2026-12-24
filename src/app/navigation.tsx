@@ -1,7 +1,12 @@
 import {
   BarChart3,
   Building2,
+  Gauge,
   HandCoins,
+  Landmark,
+  Scale,
+  TrendingUp,
+  Wallet,
   LayoutDashboard,
   Package,
   ReceiptText,
@@ -20,6 +25,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Highlight only on an exact match (for parent paths such as /admin). */
   end?: boolean;
+  /** Starts a new group in the sidebar with this heading. */
+  section?: string;
 }
 
 /** The sidebar (and, for sales persons, the bottom bar) per role. */
@@ -36,6 +43,11 @@ export const NAV_ITEMS: Record<Role, NavItem[]> = {
     { to: '/payables', label: 'Payables', icon: Truck },
     { to: '/inventory', label: 'Inventory', icon: Warehouse },
     { to: '/sales-persons', label: 'Staff', icon: Users },
+    { to: '/expenses', label: 'Expenses', icon: Wallet, section: 'Finance' },
+    { to: '/capital-loans', label: 'Capital & loans', icon: Landmark },
+    { to: '/reports/profit-loss', label: 'Profit & loss', icon: TrendingUp },
+    { to: '/reports/balance-sheet', label: 'Balance sheet', icon: Scale },
+    { to: '/reports/ratios', label: 'Ratios', icon: Gauge },
   ],
   SALES_PERSON: [
     { to: '/sell', label: 'Sell', icon: ShoppingCart },
@@ -52,6 +64,7 @@ const EXTRA_TITLES: [string, string][] = [
   ['/products', 'Product'],
   ['/profile', 'Account'],
   ['/design', 'Style guide'],
+  ['/accounting/opening-balances', 'Opening balances'],
 ];
 
 /** The section title shown in the top bar for a path. */

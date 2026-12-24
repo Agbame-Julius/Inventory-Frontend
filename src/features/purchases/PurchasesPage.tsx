@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, History, Package, Plus } from 'lucide-react';
+import { FileSpreadsheet, History, Package, Plus, Tags } from 'lucide-react';
+import { CategoriesDialog } from '../products/CategoriesDialog';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/States';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs';
@@ -16,6 +18,7 @@ type Tab = 'products' | 'history';
 export function PurchasesPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'history' ? 'history' : 'products';
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -24,6 +27,10 @@ export function PurchasesPage() {
         description="Products are added and restocked by recording the supplier's invoice, paid now or on credit."
         actions={
           <>
+            <Button variant="ghost" onClick={() => setCategoriesOpen(true)}>
+              <Tags aria-hidden />
+              Categories
+            </Button>
             <Button variant="secondary" asChild>
               <Link to="/purchases/import">
                 <FileSpreadsheet aria-hidden />
@@ -58,6 +65,7 @@ export function PurchasesPage() {
           <PurchaseHistoryTab />
         </TabsContent>
       </Tabs>
+      <CategoriesDialog open={categoriesOpen} onClose={() => setCategoriesOpen(false)} />
     </div>
   );
 }

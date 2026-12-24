@@ -32,6 +32,12 @@ const ProductDetailPage = lazyPage(() => import('../features/products/ProductDet
 const InventoryPage = lazyPage(() => import('../features/inventory/InventoryPage'), 'InventoryPage');
 const DebtorsPage = lazyPage(() => import('../features/debtors/DebtorsPage'), 'DebtorsPage');
 const PayablesPage = lazyPage(() => import('../features/payables/PayablesPage'), 'PayablesPage');
+const ExpensesPage = lazyPage(() => import('../features/accounting/ExpensesPage'), 'ExpensesPage');
+const CapitalLoansPage = lazyPage(() => import('../features/accounting/CapitalLoansPage'), 'CapitalLoansPage');
+const OpeningBalancesPage = lazyPage(() => import('../features/accounting/OpeningBalancesPage'), 'OpeningBalancesPage');
+const ProfitLossPage = lazyPage(() => import('../features/accounting/ProfitLossPage'), 'ProfitLossPage');
+const BalanceSheetPage = lazyPage(() => import('../features/accounting/BalanceSheetPage'), 'BalanceSheetPage');
+const RatiosPage = lazyPage(() => import('../features/accounting/RatiosPage'), 'RatiosPage');
 const StyleGuidePage = lazyPage(() => import('../features/design/StyleGuidePage'), 'StyleGuidePage');
 const SalesPage = lazyPage(() => import('../features/sales/SalesPage'), 'SalesPage');
 const SaleDetailPage = lazyPage(() => import('../features/sales/SaleDetailPage'), 'SaleDetailPage');
@@ -86,6 +92,12 @@ export const routes: RouteObject[] = [
                   { path: '/sales', element: <SalesPage /> },
                   { path: '/sales/:saleId', element: <SaleDetailPage /> },
                   { path: '/sales-persons', element: <SalesPersonsPage /> },
+                  { path: '/expenses', element: <ExpensesPage /> },
+                  { path: '/capital-loans', element: <CapitalLoansPage /> },
+                  { path: '/accounting/opening-balances', element: <OpeningBalancesPage /> },
+                  { path: '/reports/profit-loss', element: <ProfitLossPage /> },
+                  { path: '/reports/balance-sheet', element: <BalanceSheetPage /> },
+                  { path: '/reports/ratios', element: <RatiosPage /> },
                 ],
               },
               {

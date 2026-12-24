@@ -143,7 +143,7 @@ describe('SaleDetailPage', () => {
     await user.selectOptions(within(dialog).getByLabelText('Paid by'), 'MOBILE_MONEY');
     await user.click(within(dialog).getByRole('button', { name: 'Record payment' }));
 
-    expect(paySale).toHaveBeenCalledWith('c-1', { amount: '20', paidOn: today, method: 'MOBILE_MONEY', note: undefined });
+    expect(paySale).toHaveBeenCalledWith('c-1', { amount: '20', paidOn: today, method: 'MOBILE_MONEY', account: 'MOBILE_MONEY', note: undefined });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getAllByText(/40\.00/).length).toBeGreaterThan(0);
   });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFieldArray, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +7,9 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
-import { Banknote, HandCoins, Plus, Trash2 } from 'lucide-react';
+import { Banknote, HandCoins, Plus, Tags, Trash2 } from 'lucide-react';
+import { CreatableCombobox } from '../../components/ui/CreatableCombobox';
+import { CategoriesDialog } from '../products/CategoriesDialog';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { MoneyText } from '../../components/ui/MoneyText';
@@ -16,12 +18,14 @@ import { SelectField, TextAreaField, TextField } from '../../components/ui/TextF
 import { cn } from '../../lib/cn';
 import { ApiError } from '../../lib/api/http';
 import { todayIn } from '../../lib/dates';
-import { formatMoney, formatQuantity } from '../../lib/format';
+import { formatDate, formatMoney, formatQuantity } from '../../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { fetchCategories, productKeys, inventoryKeys, type Product } from '../products/api';
 import { UNITS, allowsFractions, isValidQuantity } from '../products/units';
 import { DEBT_PAYMENT_LABELS, DEBT_PAYMENT_METHODS, type DebtPaymentMethod } from '../credit/api';
 import { payableKeys } from '../payables/api';
+import { PAYMENT_ACCOUNTS, accountForMethod, accountingKeys, fetchOpeningBalances, type PaymentAccount } from '../accounting/api';
+import { AccountSelect } from '../accounting/shared';
 import { createPurchase, purchaseKeys, type PurchaseInput } from './api';
 import { normaliseName, ProductNameField } from './ProductNameField';
 import { SupplierField } from './SupplierField';
@@ -34,9 +38,10 @@ const lineSchema = z.object({
   unitCost: z.string().trim().min(1, 'Enter the cost price').regex(MONEY, 'Use a number with at most 2 decimals'),
   sellingPrice: z.string().trim().min(1, 'Enter the selling price').regex(MONEY, 'Use a number with at most 2 decimals'),
   lowStockThreshold: z.string().trim().min(1, 'Enter the low-stock level'),
+  // The category by name: created if new, '' for none (every line)
+  categoryName: z.string().max(100, 'At most 100 characters'),
   // For a new product only
   unit: z.enum(UNITS),
-  categoryId: z.string(),
   sku: z.string().trim().max(64, 'At most 64 characters'),
   // The existing product the name matches ('' for a new one)
   existingId: z.string(),
@@ -61,11 +66,13 @@ function makeSchema(today: string) {
         .trim()
         .refine((v) => v === '' || MONEY.test(v), 'Use a number with at most 2 decimals'),
       paidNowMethod: z.enum(DEBT_PAYMENT_METHODS as [DebtPaymentMethod, ...DebtPaymentMethod[]]),
+      paymentAccount: z.enum(PAYMENT_ACCOUNTS as [PaymentAccount, ...PaymentAccount[]]),
+      openingStock: z.boolean(),
       dueDate: z.string(),
       lines: z.array(lineSchema).min(1, 'Add at least one product'),
     })
     .superRefine((values, ctx) => {
-      if (values.paymentType === 'CREDIT') {
+      if (values.paymentType === 'CREDIT' && !values.openingStock) {
         if (!values.supplierName.trim()) {
           ctx.addIssue({ code: 'custom', path: ['supplierName'], message: 'Enter the supplier: a purchase on credit must name who is owed' });
         }
@@ -124,7 +131,7 @@ const emptyLine = (productName = ''): LineValues => ({
   sellingPrice: '',
   lowStockThreshold: '',
   unit: 'pcs',
-  categoryId: '',
+  categoryName: '',
   sku: '',
   existingId: '',
   existingUnit: '',
@@ -145,6 +152,7 @@ function formPath(field: string): FieldPath<FormValues> | null {
     'notes',
     'amountPaidNow',
     'dueDate',
+    'openingStock',
     'lines',
   ].includes(field)
     ? (field as FieldPath<FormValues>)
@@ -169,6 +177,8 @@ export function NewPurchasePage() {
   const [params] = useSearchParams();
   const [schema] = useState(() => makeSchema(today));
   const categories = useQuery({ queryKey: productKeys.categories, queryFn: fetchCategories });
+  const categoryNames = (categories.data ?? []).map((c) => c.name);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   const {
     register,
@@ -190,6 +200,8 @@ export function NewPurchasePage() {
       paymentType: 'PAID',
       amountPaidNow: '',
       paidNowMethod: 'CASH',
+      paymentAccount: 'CASH',
+      openingStock: params.get('opening') === '1',
       dueDate: '',
       lines: [emptyLine(params.get('product') ?? '')],
     },
@@ -199,6 +211,16 @@ export function NewPurchasePage() {
   const paymentType = watch('paymentType');
   const amountPaidNow = watch('amountPaidNow');
   const purchaseDate = watch('purchaseDate');
+  const openingStock = watch('openingStock');
+  const opening = useQuery({ queryKey: accountingKeys.opening, queryFn: fetchOpeningBalances });
+  const startDate = opening.data?.configured ? opening.data.startDate : undefined;
+  // Opening stock is dated the accounting start date.
+  useEffect(() => {
+    if (openingStock && startDate) {
+      setValue('purchaseDate', startDate);
+      setValue('paymentType', 'PAID');
+    }
+  }, [openingStock, startDate, setValue]);
 
   const totals = lines.reduce(
     (sum, line) => {
@@ -219,23 +241,26 @@ export function NewPurchasePage() {
         supplierName: values.supplierName || undefined,
         supplierPhone: values.supplierPhone || undefined,
         notes: values.notes.trim() || undefined,
-        paymentType: values.paymentType,
-        ...(values.paymentType === 'CREDIT'
-          ? {
-              amountPaidNow: values.amountPaidNow || undefined,
-              paidNowMethod: values.amountPaidNow ? values.paidNowMethod : undefined,
-              dueDate: values.dueDate || undefined,
-            }
-          : {}),
+        paymentType: values.openingStock ? 'PAID' : values.paymentType,
+        openingStock: values.openingStock || undefined,
+        ...(values.openingStock
+          ? {}
+          : values.paymentType === 'CREDIT'
+            ? {
+                amountPaidNow: values.amountPaidNow || undefined,
+                paidNowMethod: values.amountPaidNow ? values.paidNowMethod : undefined,
+                paymentAccount: values.amountPaidNow ? values.paymentAccount : undefined,
+                dueDate: values.dueDate || undefined,
+              }
+            : { paymentAccount: values.paymentAccount }),
         lines: values.lines.map((line) => ({
           productName: line.productName,
           quantity: line.quantity,
           unitCost: line.unitCost,
           sellingPrice: line.sellingPrice,
           lowStockThreshold: line.lowStockThreshold,
-          ...(line.existingId
-            ? {}
-            : { unit: line.unit, categoryId: line.categoryId || undefined, sku: line.sku || undefined }),
+          categoryName: line.categoryName.trim(),
+          ...(line.existingId ? {} : { unit: line.unit, sku: line.sku || undefined }),
         })),
       };
       return createPurchase(input);
@@ -246,6 +271,8 @@ export function NewPurchasePage() {
       void queryClient.invalidateQueries({ queryKey: productKeys.all });
       void queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
       void queryClient.invalidateQueries({ queryKey: payableKeys.all });
+      void queryClient.invalidateQueries({ queryKey: productKeys.categories });
+      void queryClient.invalidateQueries({ queryKey: accountingKeys.all });
       const created = purchase.items.filter((item) => item.createdProduct).length;
       toast.success(
         `Invoice ${purchase.invoiceNumber} recorded: ${purchase.lineCount} product${purchase.lineCount === 1 ? '' : 's'}` +
@@ -284,6 +311,12 @@ export function NewPurchasePage() {
     setValue(`lines.${index}.existingId`, product?.id ?? '');
     setValue(`lines.${index}.existingUnit`, product?.unit ?? '');
     setValue(`lines.${index}.existingArchived`, product?.archived ?? false);
+    // An existing product starts in its current category; changing it moves the product.
+    if (product) {
+      setValue(`lines.${index}.categoryName`, product.categoryName ?? '');
+    } else if (current.existingId) {
+      setValue(`lines.${index}.categoryName`, '');
+    }
   };
   const pick = (index: number, product: Product) => {
     match(index, product);
@@ -305,7 +338,15 @@ export function NewPurchasePage() {
         <Card title="Invoice">
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label="Invoice number" autoComplete="off" error={errors.invoiceNumber?.message} {...register('invoiceNumber')} />
-            <TextField label="Purchase date" type="date" max={today} error={errors.purchaseDate?.message} {...register('purchaseDate')} />
+            <TextField
+              label="Purchase date"
+              type="date"
+              max={today}
+              disabled={openingStock && Boolean(startDate)}
+              hint={openingStock && startDate ? 'Opening stock is dated your accounting start date' : undefined}
+              error={errors.purchaseDate?.message}
+              {...register('purchaseDate')}
+            />
             <SupplierField
               label="Supplier"
               labelNote={paymentType === 'CREDIT' ? undefined : 'optional'}
@@ -324,6 +365,20 @@ export function NewPurchasePage() {
               {...register('supplierPhone')}
             />
           </div>
+          {(startDate || openingStock) && (
+            <label className="mt-4 flex items-start gap-3 rounded-lg border border-input p-3 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" {...register('openingStock')} disabled={!startDate} />
+              <span>
+                <span className="block font-medium">This is opening stock</span>
+                <span className="block text-muted-foreground">
+                  {startDate
+                    ? `Stock you already had on ${formatDate(startDate)}, when your books start. Nothing is paid or owed; its value is part of the opening capital.`
+                    : 'Set your opening balances first.'}
+                </span>
+              </span>
+            </label>
+          )}
+          {errors.openingStock?.message && <p className="mt-2 text-sm text-danger">{errors.openingStock.message}</p>}
           <TextAreaField
             className="mt-4"
             id="purchase-notes"
@@ -335,7 +390,7 @@ export function NewPurchasePage() {
           />
         </Card>
 
-        <Card title="Products">
+        <Card title="Products" description="Type a category that doesn't exist yet and it is created when you save.">
           <ol className="space-y-4">
             {fields.map((field, index) => {
               const line = lines[index] ?? field;
@@ -412,36 +467,37 @@ export function NewPurchasePage() {
                       {...register(`lines.${index}.lowStockThreshold`)}
                     />
                   </div>
-                  {!existing && line.productName.trim() !== '' && (
+                  {line.productName.trim() !== '' && (
                     <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                      <SelectField id={`line-${field.id}-unit`} label="Unit" {...register(`lines.${index}.unit`)}>
-                        {UNITS.map((u) => (
-                          <option key={u} value={u}>
-                            {u}
-                          </option>
-                        ))}
-                      </SelectField>
-                      <SelectField
-                        id={`line-${field.id}-category`}
+                      {!existing && (
+                        <SelectField id={`line-${field.id}-unit`} label="Unit" {...register(`lines.${index}.unit`)}>
+                          {UNITS.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </SelectField>
+                      )}
+                      <CreatableCombobox
                         label="Category"
                         labelNote="optional"
-                        error={lineErrors?.categoryId?.message}
-                        {...register(`lines.${index}.categoryId`)}
-                      >
-                        <option value="">No category</option>
-                        {categories.data?.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </SelectField>
-                      <TextField
-                        label="SKU (optional)"
-                        autoComplete="off"
-                        hint="Left empty, one is created"
-                        error={lineErrors?.sku?.message}
-                        {...register(`lines.${index}.sku`)}
+                        value={line.categoryName}
+                        onChange={(value) => setValue(`lines.${index}.categoryName`, value, { shouldDirty: true })}
+                        options={categoryNames}
+                        noneLabel="No category"
+                        newLabel="New category"
+                        hint={existing ? 'Changing it moves the product to that category.' : undefined}
+                        error={lineErrors?.categoryName?.message}
                       />
+                      {!existing && (
+                        <TextField
+                          label="SKU (optional)"
+                          autoComplete="off"
+                          hint="Left empty, one is created"
+                          error={lineErrors?.sku?.message}
+                          {...register(`lines.${index}.sku`)}
+                        />
+                      )}
                     </div>
                   )}
                   {quantity > 0 && (
@@ -456,11 +512,18 @@ export function NewPurchasePage() {
           </ol>
           {errors.lines?.root?.message && <p className="mt-3 text-sm text-danger">{errors.lines.root.message}</p>}
           {errors.lines?.message && <p className="mt-3 text-sm text-danger">{errors.lines.message}</p>}
-          <Button variant="secondary" className="mt-4" onClick={() => append(emptyLine())}>
-            <Plus aria-hidden /> Add product
-          </Button>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => append(emptyLine())}>
+              <Plus aria-hidden /> Add product
+            </Button>
+            <Button variant="ghost" onClick={() => setCategoriesOpen(true)}>
+              <Tags aria-hidden /> Manage categories
+            </Button>
+          </div>
+          <CategoriesDialog open={categoriesOpen} onClose={() => setCategoriesOpen(false)} />
         </Card>
 
+        {!openingStock && (
         <Card title="Payment" description="Stock and prices are updated as soon as you save, however the invoice is paid.">
           <fieldset>
             <legend className="sr-only">How is this invoice paid?</legend>
@@ -491,6 +554,11 @@ export function NewPurchasePage() {
               ))}
             </div>
           </fieldset>
+          {paymentType === 'PAID' && (
+            <div className="mt-4 max-w-xs">
+              <AccountSelect label="Paid from" {...register('paymentAccount')} />
+            </div>
+          )}
           {paymentType === 'CREDIT' && (
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               <TextField
@@ -502,13 +570,18 @@ export function NewPurchasePage() {
                 error={errors.amountPaidNow?.message}
                 {...register('amountPaidNow')}
               />
-              <SelectField label="Paid now by" disabled={!amountPaidNow} {...register('paidNowMethod')}>
+              <SelectField
+                label="Paid now by"
+                disabled={!amountPaidNow}
+                {...register('paidNowMethod', { onChange: (e) => setValue('paymentAccount', accountForMethod(e.target.value)) })}
+              >
                 {DEBT_PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {DEBT_PAYMENT_LABELS[m]}
                   </option>
                 ))}
               </SelectField>
+              <AccountSelect label="From account" disabled={!amountPaidNow} {...register('paymentAccount')} />
               <TextField
                 label="Due date"
                 labelNote="optional"
@@ -528,6 +601,7 @@ export function NewPurchasePage() {
             </div>
           )}
         </Card>
+        )}
 
         <Card title="Totals">
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
