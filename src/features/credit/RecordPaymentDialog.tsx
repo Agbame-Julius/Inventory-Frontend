@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import { MoneyText } from '../../components/ui/MoneyText';
 import { SelectField, TextAreaField, TextField } from '../../components/ui/TextField';
 import { ApiError } from '../../lib/api/http';
 import { formatDate } from '../../lib/format';
+import { PAYMENT_ACCOUNTS, PAYMENT_ACCOUNT_LABELS, accountForMethod, type PaymentAccount } from '../accounting/api';
 import { DEBT_PAYMENT_LABELS, DEBT_PAYMENT_METHODS, type DebtPaymentMethod, type PaymentInput } from './api';
 
 const MONEY = /^\d+(\.\d{1,2})?$/;
@@ -28,6 +29,7 @@ function schema(balance: number, earliest: string, today: string) {
       .refine((v) => v <= today, 'The payment date can’t be in the future')
       .refine((v) => v >= earliest, `Can’t be before ${formatDate(earliest)}`),
     method: z.enum(DEBT_PAYMENT_METHODS as [DebtPaymentMethod, ...DebtPaymentMethod[]]),
+    account: z.enum(PAYMENT_ACCOUNTS as [PaymentAccount, ...PaymentAccount[]]),
     note: z.string().max(500, 'At most 500 characters').optional(),
   });
 }
@@ -68,17 +70,28 @@ export function RecordPaymentDialog({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema(Number(balance), earliestDate, today)),
-    defaultValues: { amount: Number(balance).toFixed(2), paidOn: today, method: 'CASH', note: '' },
+    defaultValues: { amount: Number(balance).toFixed(2), paidOn: today, method: 'CASH', account: 'CASH', note: '' },
   });
+  // The account follows the method (card -> Bank/Card ...) until it is changed by hand.
+  const accountTouched = useRef(false);
+  const method = watch('method');
+  useEffect(() => {
+    if (!accountTouched.current) {
+      setValue('account', accountForMethod(method));
+    }
+  }, [method, setValue]);
 
   useEffect(() => {
     if (open) {
-      reset({ amount: Number(balance).toFixed(2), paidOn: today, method: 'CASH', note: '' });
+      accountTouched.current = false;
+      reset({ amount: Number(balance).toFixed(2), paidOn: today, method: 'CASH', account: 'CASH', note: '' });
     }
   }, [open, balance, today, reset]);
+  const accountField = register('account');
 
   const amount = Number(watch('amount'));
   const part = Number.isFinite(amount) && amount > 0 && amount < Number(balance);
@@ -110,6 +123,22 @@ export function RecordPaymentDialog({
             ))}
           </SelectField>
         </div>
+        <SelectField
+          label="Account"
+          hint="Where the money went in or came out"
+          error={errors.account?.message}
+          {...accountField}
+          onChange={(e) => {
+            accountTouched.current = true;
+            void accountField.onChange(e);
+          }}
+        >
+          {PAYMENT_ACCOUNTS.map((a) => (
+            <option key={a} value={a}>
+              {PAYMENT_ACCOUNT_LABELS[a]}
+            </option>
+          ))}
+        </SelectField>
         <TextAreaField label="Note" labelNote="optional" rows={2} maxLength={500} error={errors.note?.message} {...register('note')} />
         {message && <Alert>{message}</Alert>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

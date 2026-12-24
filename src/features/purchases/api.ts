@@ -1,3 +1,4 @@
+import type { PaymentAccount } from '../accounting/api';
 import { http } from '../../lib/api/http';
 import type { PageResponse } from '../admin/api';
 import { saveBlob } from '../products/api';
@@ -8,7 +9,11 @@ export type PurchaseStatus = 'RECORDED' | 'VOIDED';
 export type PurchasePaymentType = 'PAID' | 'CREDIT';
 export type PurchaseStatusFilter = 'all' | 'recorded' | 'voided';
 
-/** One invoice line. For a new product: unit, category and SKU (optional, generated when empty). */
+/**
+ * One invoice line. categoryName: the category by name, created if new; ''
+ * for none; left out, an existing product keeps its category. For a new
+ * product also unit and SKU (optional, generated when empty).
+ */
 export interface PurchaseLineInput {
   productName: string;
   quantity: string;
@@ -16,7 +21,7 @@ export interface PurchaseLineInput {
   sellingPrice: string;
   lowStockThreshold: string;
   unit?: string;
-  categoryId?: string;
+  categoryName?: string;
   sku?: string;
 }
 
@@ -32,6 +37,10 @@ export interface PurchaseInput {
   amountPaidNow?: string;
   paidNowMethod?: DebtPaymentMethod;
   dueDate?: string;
+  /** The account the money came out of (paid now, or the amount paid now on credit). */
+  paymentAccount?: PaymentAccount;
+  /** Stock the business already had on its accounting start date: nothing paid or owed. */
+  openingStock?: boolean;
   lines: PurchaseLineInput[];
 }
 
@@ -73,6 +82,9 @@ export interface Purchase {
   supplierId?: string;
   supplierPhone?: string;
   paymentType: PurchasePaymentType;
+  /** SUPPLIER, or OPENING_STOCK (held on the accounting start date). */
+  kind?: 'SUPPLIER' | 'OPENING_STOCK';
+  paidAccount?: PaymentAccount;
   paymentStatus: PaymentStatus;
   amountPaid: number;
   balance: number;
@@ -95,6 +107,9 @@ export interface PurchaseListItem {
   createdByName?: string;
   createdAt: string;
   paymentType: PurchasePaymentType;
+  /** SUPPLIER, or OPENING_STOCK (held on the accounting start date). */
+  kind?: 'SUPPLIER' | 'OPENING_STOCK';
+  paidAccount?: PaymentAccount;
   paymentStatus: PaymentStatus;
   amountPaid: number;
   balance: number;

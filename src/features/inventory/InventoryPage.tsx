@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Download, History, Search, SlidersHorizontal, Warehouse } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { MoneyText } from '../../components/ui/MoneyText';
 import { Card } from '../../components/ui/Card';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { DateRangePicker, type RangeValue } from '../../components/ui/DateRangePicker';
@@ -50,7 +51,13 @@ export function InventoryPage() {
   const today = todayIn(zone);
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
-  const [period, setPeriod] = useState<RangeValue>({ choice: 'month', range: periodRange('month', zone) });
+  // /inventory?to=YYYY-MM-DD (from the balance sheet) shows that month up to that day.
+  const asAt = params.get('to');
+  const [period, setPeriod] = useState<RangeValue>(
+    asAt && /^\d{4}-\d{2}-\d{2}$/.test(asAt)
+      ? { choice: 'custom', range: { from: `${asAt.slice(0, 8)}01`, to: asAt } }
+      : { choice: 'month', range: periodRange('month', zone) },
+  );
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(params.get('low') === '1');
   const [sort, setSort] = useState<{ column: InventoryReportSort; direction: SortDirection }>({
@@ -131,6 +138,12 @@ export function InventoryPage() {
       cell: (row) => <span className="font-medium">{formatQuantity(row.closing, row.unit)}</span>,
     },
     {
+      key: 'closingValue',
+      header: 'Closing value',
+      align: 'right',
+      cell: (row) => <MoneyText value={row.closingValue ?? 0} />,
+    },
+    {
       key: 'currentStock',
       header: 'Current stock',
       align: 'right',
@@ -193,6 +206,12 @@ export function InventoryPage() {
       {shown && (
         <p className="-mb-3 text-sm text-muted-foreground">
           Opening is the stock at the start of {formatDay(shown.from)}; closing is at the end of {formatDay(shown.to)}.
+          {shown.closingValue !== undefined && (
+            <>
+              {' '}
+              Closing value at cost: <MoneyText value={shown.closingValue} className="font-medium text-foreground" />.
+            </>
+          )}
         </p>
       )}
       <DataTable

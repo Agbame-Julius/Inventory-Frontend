@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
@@ -208,9 +208,17 @@ function SidebarContent({
       )}
 
       <nav aria-label="Main" className={cn('flex-1 space-y-0.5 overflow-y-auto px-3 py-2', collapsed && 'px-2')}>
-        {items.map(({ to, label, icon: Icon, end }) => (
+        {items.map(({ to, label, icon: Icon, end, section }) => (
+          <Fragment key={to}>
+          {section &&
+            (collapsed ? (
+              <div className="mx-2 my-2 border-t border-border" role="separator" />
+            ) : (
+              <p className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {section}
+              </p>
+            ))}
           <NavLink
-            key={to}
             to={to}
             end={end}
             title={collapsed ? label : undefined}
@@ -231,6 +239,7 @@ function SidebarContent({
             <Icon className="size-[18px] shrink-0" aria-hidden />
             {collapsed ? <span className="sr-only">{label}</span> : label}
           </NavLink>
+          </Fragment>
         ))}
       </nav>
 
